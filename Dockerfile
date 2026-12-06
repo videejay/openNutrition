@@ -34,6 +34,9 @@ COPY --from=build --chown=app:app /app/public ./public
 # AUTO_MIGRATE applies the SQL Liquibase generated (db/generated) and finishes drizzle-era databases (db/legacy-drizzle)
 COPY --from=build --chown=app:app /app/db/generated ./db/generated
 COPY --from=build --chown=app:app /app/db/legacy-drizzle ./db/legacy-drizzle
+# Claude Code (photo analysis): the Agent SDK runs the native Claude Code CLI, an optional package the
+# standalone trace leaves out, so the platform package is copied from the dependency install
+COPY --from=deps --chown=app:app /app/node_modules/@anthropic-ai/claude-agent-sdk-linux-* ./node_modules/@anthropic-ai/
 USER app
 EXPOSE 3000
 VOLUME ["/data"]
