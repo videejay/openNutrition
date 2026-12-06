@@ -76,13 +76,19 @@ async function notYetThere(db: Db, userId: string, foods: FoodRow[], weights: We
   })
   const r = range([...foods.map((f) => f.date), ...weights.map((w) => w.date)])
   if (!r.from || !r.to) return { newFoods: foods, newWeights: weights, newOwn }
-  const existing = await repos(db).imports.importedEntriesBetween(userId, r.from, r.to)
-  const seen = new Set(existing.map((e) => key(e.date, e.name, e.nutrients.energy)))
+  // counted, not a set: the same food twice on one day (a shake at breakfast and at dinner) is two
+  // meals, so a row is only a duplicate while earlier imports still hold an entry like it
+  const left = new Map<string, number>()
+  for (const e of await repos(db).imports.importedEntriesBetween(userId, r.from, r.to)) {
+    const k = key(e.date, e.name, e.nutrients.energy)
+    left.set(k, (left.get(k) ?? 0) + 1)
+  }
   const newFoods = foods.filter((f) => {
     const k = key(f.date, f.name, f.nutrients.energy)
-    if (seen.has(k)) return false
-    seen.add(k)
-    return true
+    const n = left.get(k) ?? 0
+    if (n === 0) return true
+    left.set(k, n - 1)
+    return false
   })
   const have = new Set(await repos(db).imports.weightDaysBetween(userId, r.from, r.to))
   const newWeights = weights.filter((w) => {
