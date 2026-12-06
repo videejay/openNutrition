@@ -12,7 +12,7 @@ type Bridge = {
   isNativePlatform?: () => boolean
   getPlatform?: () => string
   nativePromise?: (plugin: string, method: string, options?: object) => Promise<unknown>
-  PluginHeaders?: { name: string }[]
+  PluginHeaders?: { name: string; methods?: { name: string }[] }[]
 }
 
 const bridge = (): Bridge | undefined => (typeof window === 'undefined' ? undefined : (window as unknown as { Capacitor?: Bridge }).Capacitor)
@@ -29,6 +29,11 @@ export function isNativeApp(): boolean {
 /** Whether the app this page runs in has that plugin (an older build may not). */
 export function hasPlugin(name: string): boolean {
   return !!bridge()?.PluginHeaders?.some((h) => h.name === name)
+}
+
+/** Whether the app's plugin has this method: a newer page in an older build asks before it calls. */
+export function hasNativeMethod(plugin: string, method: string): boolean {
+  return !!bridge()?.PluginHeaders?.some((h) => h.name === plugin && !!h.methods?.some((m) => m.name === method))
 }
 
 const noSubscribe = () => () => {}

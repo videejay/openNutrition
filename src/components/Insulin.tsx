@@ -14,11 +14,16 @@ import { IS_LOCAL } from '@/lib/client/local'
 import { saveFromApi } from '@/lib/client/saveFile'
 import { INSULIN_KINDS, insulinDays, type InsulinDay, type InsulinDose, type InsulinKind } from '@/lib/insulin'
 import type { MessageKey } from '@/i18n'
+import { syncHealthExtras } from '@/lib/client/healthSync'
 
 export const INSULIN_CSV = '/api/v1/me/export?format=csv&kind=insulin'
 const KIND_TINT: Record<InsulinKind, string> = { bolus: 'var(--orange)', basal: 'var(--indigo)', mixed: 'var(--purple)', correction: 'var(--red)' }
 const fmtUnits = (v: number) => String(Math.round(v * 100) / 100)
-const refresh = () => invalidate('/api/v1/insulin')
+// a change goes on to Apple Health / Health Connect too, if that is switched on (healthSync.ts)
+const refresh = () => {
+  invalidate('/api/v1/insulin')
+  void syncHealthExtras({ insulinLog: true, force: true })
+}
 
 /** On for this person (Settings, Insulin). */
 export function useInsulinOn(): boolean {
@@ -46,6 +51,7 @@ function DoseRow({ d, onOpen, onDelete }: { d: InsulinDose; onOpen: (d: InsulinD
             {fmt.time(d.takenAt)}
             {d.glucose !== null ? ` · ${fmtUnits(d.glucose)} mg/dL` : ''}
             {d.note ? ` · ${d.note}` : ''}
+            {d.source === 'health' ? ` · ${t('insulin.fromHealth')}` : ''}
           </span>
         </span>
         <span className="lrow-v num">{t('insulin.units', { n: fmtUnits(d.units) })}</span>

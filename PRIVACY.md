@@ -15,8 +15,9 @@ This is the short version for people reading the code.
   if photo analysis is set up and you use it (with an outside provider only after you opt in); the
   Android APK's update check against opennutrition.ch, without account data. Product pictures from
   Open Food Facts load from their servers.
-- **Health data** (Apple Health, Health Connect) is only ever written, after you switch it on, and
-  never read.
+- **Health data** (Apple Health, Health Connect) is written after you switch it on. Something is read
+  only behind a switch of its own: weigh-ins for your weight history, and (iPhone, with the insulin
+  log on) insulin doses other apps saved there. What is read goes to your own server only.
 - **Leave any time.** Export everything as JSON or CSV and delete your account in Settings.
 
 Contact about the project: contact@duarte-santos.ch. About your data on a particular server: the

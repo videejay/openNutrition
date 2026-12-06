@@ -638,8 +638,9 @@ export const bodyWeights = pgTable(
     date: date('date', { mode: 'string' }).notNull(),
     weightKg: real('weight_kg').notNull(),
     note: text('note'),
-    /** 'opengym' rows are kept in step with the linked openGym account; manual rows win */
-    source: text('source', { enum: ['manual', 'opengym'] }).notNull().default('manual'),
+    /** 'opengym' rows are kept in step with the linked openGym account, 'health' rows with Apple Health /
+     *  Health Connect on the phone (lib/client/healthSync.ts); manual rows win over both */
+    source: text('source', { enum: ['manual', 'opengym', 'health'] }).notNull().default('manual'),
     importId: uuid('import_id').references(() => userImports.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
@@ -690,9 +691,13 @@ export const insulinDoses = pgTable(
     /** blood glucose at the time, mg/dL */
     glucose: real('glucose'),
     note: text('note'),
+    /** 'health': read from Apple Health (a pump or pen app wrote it there); never written back */
+    source: text('source', { enum: ['manual', 'health'] }).notNull().default('manual'),
+    /** the sample's id in Apple Health, so the same dose is read in only once */
+    externalId: text('external_id'),
     createdAt: createdAt(),
   },
-  (t) => [index('insulin_doses_user_date_idx').on(t.userId, t.date)],
+  (t) => [index('insulin_doses_user_date_idx').on(t.userId, t.date), uniqueIndex('insulin_doses_user_external_uq').on(t.userId, t.externalId)],
 )
 
 /** A linked openGym account: its server and the session token its pairing code was redeemed for. */

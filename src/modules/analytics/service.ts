@@ -1,7 +1,7 @@
 // Historical insights from logged data only. Averages are taken over days that have at least
 // one entry (and say so); a day whose energy total is a lower bound is marked incomplete.
 
-import { and, asc, eq, gte, lte, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm'
 import { MEASURE_KINDS } from '@/lib/measurements'
 import { findPatterns } from '@/lib/patterns'
 import { z } from 'zod'
@@ -257,6 +257,37 @@ export async function upsertWeight(db: Db, userId: string, input: z.infer<typeof
     .onConflictDoUpdate({ target: [bodyWeights.userId, bodyWeights.date], set: { weightKg: input.weightKg, note: input.note ?? null, source: 'manual' } })
     .returning()
   return row
+}
+
+/** Weigh-ins read from Apple Health / Health Connect on the phone: one per day (the latest there). */
+export const healthWeightsSchema = z.object({ items: z.array(z.object({ date: z.iso.date(), weightKg: z.number().min(20).max(400) })).max(2000) })
+
+/**
+ * The same rules as openGym's weights: a day without a weigh-in gets the one from Health, a day that
+ * already came from Health follows it, a weight entered here (or from openGym) is never replaced.
+ */
+export async function addHealthWeights(db: Db, userId: string, input: z.infer<typeof healthWeightsSchema>): Promise<{ added: number; updated: number }> {
+  const byDate = new Map(input.items.map((i) => [i.date, Math.round(i.weightKg * 100) / 100]))
+  if (!byDate.size) return { added: 0, updated: 0 }
+  const dates = [...byDate.keys()]
+  const have = await db
+    .select({ id: bodyWeights.id, date: bodyWeights.date, weightKg: bodyWeights.weightKg, source: bodyWeights.source })
+    .from(bodyWeights)
+    .where(and(eq(bodyWeights.userId, userId), inArray(bodyWeights.date, dates)))
+  const cur = new Map(have.map((w) => [w.date, w]))
+  let added = 0
+  let updated = 0
+  for (const [date, kg] of byDate) {
+    const w = cur.get(date)
+    if (!w) {
+      const ins = await db.insert(bodyWeights).values({ userId, date, weightKg: kg, source: 'health' }).onConflictDoNothing().returning({ id: bodyWeights.id })
+      added += ins.length
+    } else if (w.source === 'health' && Math.abs(w.weightKg - kg) > 0.001) {
+      await db.update(bodyWeights).set({ weightKg: kg }).where(eq(bodyWeights.id, w.id))
+      updated++
+    }
+  }
+  return { added, updated }
 }
 
 export async function listWeights(db: Db, userId: string, from: string, to: string) {

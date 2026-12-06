@@ -97,9 +97,12 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
     <!-- Health Connect, write only, asked for when the person turns it on in Settings: what a
-         diary day adds up to (nutrition) and the water drunk (hydration). Nothing is read. -->
+         diary day adds up to (nutrition) and the water drunk (hydration). -->
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
     <uses-permission android:name="android.permission.health.WRITE_HYDRATION" />
+    <!-- behind their own switches: weigh-ins read, the blood glucose of an insulin dose written -->
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.WRITE_BLOOD_GLUCOSE" />
 
     <!-- REQUEST_INSTALL_PACKAGES (updates from inside the app): sideloaded APK only, src/sideload. -->
 

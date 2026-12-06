@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { insulinDays, type InsulinDose } from '@/lib/insulin'
 import { TODAY_CARDS, optionalCardOn, todayOrder } from '@/lib/todayLayout'
 
-const d = (o: Partial<InsulinDose>): InsulinDose => ({ id: Math.random().toString(36), date: '2026-11-02', takenAt: '2026-11-02T08:00:00.000Z', units: 4, kind: 'bolus', insulin: null, glucose: null, note: null, ...o })
+const d = (o: Partial<InsulinDose>): InsulinDose => ({ id: Math.random().toString(36), date: '2026-11-02', takenAt: '2026-11-02T08:00:00.000Z', units: 4, kind: 'bolus', insulin: null, glucose: null, note: null, source: 'manual', ...o })
 
 describe('insulinDays', () => {
   it('groups by day, newest first, and adds the units up per day and per type', () => {
