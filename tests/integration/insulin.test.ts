@@ -41,6 +41,32 @@ describe('insulin log', () => {
     }
     expect((await call(list, 'GET', '/x?from=2026-11-30&to=2026-11-01', { cookie: ida.cookie })).status).toBe(400)
   })
+  it('keeps units that round to zero out, and finer doses in', async () => {
+    expect((await call(add, 'POST', '/x', { cookie: olu.cookie, body: dose({ units: 0.004 }) })).status).toBe(400)
+    const r = await call(add, 'POST', '/x', { cookie: olu.cookie, body: dose({ units: 0.01 }) })
+    expect(r.status).toBe(201)
+    expect(r.json.item.units).toBe(0.01)
+    await call(del, 'DELETE', '/x', { cookie: olu.cookie, params: { id: r.json.item.id } })
+  })
+  it('the day has to fit the moment, read on the wall where it was given', async () => {
+    const at = (date: string, takenAt: string) => call(add, 'POST', '/x', { cookie: olu.cookie, body: dose({ date, takenAt }) })
+    // 00:30 in Berlin is 23:30 UTC the day before: the day is the Berlin one
+    const late = await at('2026-11-07', '2026-11-07T00:30:00+01:00')
+    expect(late.status).toBe(201)
+    expect(late.json.item.takenAt).toBe('2026-11-06T23:30:00.000Z')
+    // a day that starts at 04:00 keeps 01:30 on the evening before; 09:00 does not
+    expect((await at('2026-11-07', '2026-11-08T01:30:00+01:00')).status).toBe(201)
+    expect((await at('2026-11-07', '2026-11-08T09:00:00+01:00')).status).toBe(400)
+    expect((await at('2026-11-02', '2026-11-07T09:00:00+01:00')).status).toBe(400)
+    // UTC carries no wall clock: a day either side is any time zone's
+    expect((await at('2026-11-07', '2026-11-06T23:30:00.000Z')).status).toBe(201)
+    expect((await at('2026-11-09', '2026-11-06T23:30:00.000Z')).status).toBe(400)
+    const p = await call(patch, 'PATCH', '/x', { cookie: olu.cookie, params: { id: late.json.item.id }, body: { takenAt: '2026-11-09T08:00:00+01:00' } })
+    expect(p.status).toBe(400)
+    const moved = await call(patch, 'PATCH', '/x', { cookie: olu.cookie, params: { id: late.json.item.id }, body: { date: '2026-11-09', takenAt: '2026-11-09T08:00:00+01:00' } })
+    expect(moved.json.item).toMatchObject({ date: '2026-11-09', takenAt: '2026-11-09T07:00:00.000Z' })
+    for (const d of (await call(list, 'GET', range, { cookie: olu.cookie })).json.items) await call(del, 'DELETE', '/x', { cookie: olu.cookie, params: { id: d.id } })
+  })
   it('edits a dose', async () => {
     const [d] = (await call(list, 'GET', range, { cookie: ida.cookie })).json.items
     const r = await call(patch, 'PATCH', '/x', { cookie: ida.cookie, params: { id: d.id }, body: { units: 3, note: 'nach dem Sport' } })

@@ -690,6 +690,7 @@ const fr: Record<MessageKey, string> = {
   'insulin.product': "Insuline (produit)",
   'insulin.productPlaceholder': "p. ex. Humalog, Lantus",
   'insulin.glucose': "Glycémie (mg/dL, facultatif)",
+  'insulin.glucoseRange': "Saisissez entre {min} et {max} mg/dL.",
   'insulin.note': "Note",
   'insulin.care': "Un simple journal de ce que vous avez injecté : openNutrition ne calcule ni ne vérifie aucune dose. Suivez votre équipe soignante.",
   'insulin.offHint': "Le journal d’insuline est désactivé. Votre historique est conservé ; activez-le dans",

@@ -690,6 +690,7 @@ const it: Record<MessageKey, string> = {
   'insulin.product': "Insulina (prodotto)",
   'insulin.productPlaceholder': "es. Humalog, Lantus",
   'insulin.glucose': "Glicemia (mg/dL, facoltativa)",
+  'insulin.glucoseRange': "Inserisci da {min} a {max} mg/dL.",
   'insulin.note': "Nota",
   'insulin.care': "Solo un registro di ciò che hai fatto: openNutrition non calcola né verifica dosi. Segui il tuo team di cura.",
   'insulin.offHint': "Il registro insulina è disattivato. La cronologia resta; attivalo in",

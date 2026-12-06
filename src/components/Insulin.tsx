@@ -2,7 +2,7 @@
 // Insulin log (optional; Settings, Insulin, off by default): doses as the person gives them, a day's
 // units added up, the history and its export. A record only: nothing here suggests or checks a dose.
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useApp } from './AppProvider'
 import Icon from './Icon'
 import { SwipeRow } from './SwipeRow'
@@ -74,6 +74,8 @@ function useDelete() {
             .catch((e) => toast(errorText(e, t), true)),
       })
     } catch (e) {
+      // the dose may be gone even though the answer was lost: show what the server holds
+      refresh()
       toast(errorText(e, t), true)
     }
   }
@@ -112,7 +114,7 @@ export function InsulinDayCard({ date, heading = true }: { date: string; heading
           <span className="lrow-t">{t('insulin.log')}</span>
         </button>
       </section>
-      <DoseSheet open={!!sheet} dose={sheet?.dose ?? null} date={date} onClose={() => setSheet(null)} />
+      <DoseSheet open={!!sheet} dose={sheet?.dose ?? null} date={date} onClose={() => setSheet(null)} onDelete={remove} />
     </>
   )
 }
@@ -128,31 +130,50 @@ const clock = (iso: string) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-export function DoseSheet({ open, dose, date, onClose }: { open: boolean; dose: InsulinDose | null; date: string; onClose: () => void }) {
+/**
+ * The moment of a dose, with this device's offset (so the server reads the wall clock). The diary
+ * day can end after midnight (a day start of 04:00): then 01:30 is the next calendar date.
+ */
+export function takenAtOf(day: string, time: string, dayStartHour = 0) {
+  const date = Number(time.slice(0, 2)) < dayStartHour ? addDays(day, 1) : day
+  const off = -new Date(`${date}T${time}:00`).getTimezoneOffset()
+  const abs = Math.abs(off)
+  return `${date}T${time}:00${off < 0 ? '-' : '+'}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`
+}
+const GLUCOSE = { min: 10, max: 1000 }
+
+export function DoseSheet({ open, dose, date, onClose, onDelete }: { open: boolean; dose: InsulinDose | null; date: string; onClose: () => void; onDelete?: (d: InsulinDose) => void }) {
   const { t } = useApp()
   return (
     <Sheet open={open} onClose={onClose} title={dose ? t('insulin.edit') : t('insulin.log')}>
-      {open && <DoseForm key={dose?.id ?? 'new'} dose={dose} date={date} onClose={onClose} />}
+      {open && <DoseForm key={dose?.id ?? 'new'} dose={dose} date={date} onClose={onClose} onDelete={onDelete} />}
     </Sheet>
   )
 }
 
-function DoseForm({ dose, date, onClose }: { dose: InsulinDose | null; date: string; onClose: () => void }) {
+function DoseForm({ dose, date, onClose, onDelete }: { dose: InsulinDose | null; date: string; onClose: () => void; onDelete?: (d: InsulinDose) => void }) {
   const { t, user } = useApp()
   const conf = user.settings.insulin
   const [units, setUnits] = useState<number | null>(dose?.units ?? null)
   const [kind, setKind] = useState<InsulinKind>(dose?.kind ?? conf?.defaultKind ?? 'bolus')
   const [day, setDay] = useState(dose?.date ?? date)
   const [time, setTime] = useState(dose ? clock(dose.takenAt) : startTime(date))
-  const [insulin, setInsulin] = useState(dose?.insulin ?? conf?.defaultInsulin ?? '')
+  // the default product is for new doses: an existing one without a product stays without
+  const [insulin, setInsulin] = useState(dose ? (dose.insulin ?? '') : (conf?.defaultInsulin ?? ''))
   const [glucose, setGlucose] = useState<number | null>(dose?.glucose ?? null)
   const [note, setNote] = useState(dose?.note ?? '')
   const [busy, setBusy] = useState(false)
 
+  // what was typed is checked, never quietly raised to the minimum
+  const glucoseBad = glucose !== null && (glucose < GLUCOSE.min || glucose > GLUCOSE.max)
+
   async function save() {
-    if (!units) return
+    if (!units || glucoseBad) return
     setBusy(true)
-    const body = { date: day, takenAt: new Date(`${day}T${time}:00`).toISOString(), units, kind, insulin: insulin.trim() || null, glucose, note: note.trim() || null }
+    // an edit that leaves day and time alone keeps the moment as it was (seconds, time zone)
+    const moved = !dose || day !== dose.date || time !== clock(dose.takenAt)
+    const when = moved ? { date: day, takenAt: takenAtOf(day, time, user.settings.dayStartHour) } : {}
+    const body = { ...when, units, kind, insulin: insulin.trim() || null, glucose, note: note.trim() || null }
     try {
       if (dose) await api(`/api/v1/insulin/${dose.id}`, { method: 'PATCH', body })
       else await api('/api/v1/insulin', { body })
@@ -191,13 +212,17 @@ function DoseForm({ dose, date, onClose }: { dose: InsulinDose | null; date: str
       </label>
       <label className="block mb-3">
         <span className="lbl">{t('insulin.glucose')}</span>
-        <NumberInput className="field on2" value={glucose} onChange={setGlucose} min={10} placeholder="mg/dL" ariaLabel={t('insulin.glucose')} />
+        <NumberInput className="field on2" value={glucose} onChange={setGlucose} placeholder="mg/dL" ariaLabel={t('insulin.glucose')} />
+        {glucoseBad && <span className="small text-danger block mt-1" role="alert">{t('insulin.glucoseRange', GLUCOSE)}</span>}
       </label>
       <label className="block mb-3">
         <span className="lbl">{t('insulin.note')}</span>
         <input className="field on2" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
       </label>
-      <button className="btn primary" onClick={save} disabled={!units || busy}><Icon name="check" /> {t('common.save')}</button>
+      <button className="btn primary" onClick={save} disabled={!units || glucoseBad || busy}><Icon name="check" /> {t('common.save')}</button>
+      {dose && onDelete && (
+        <button className="btn danger mt-2" onClick={() => { onClose(); void onDelete(dose) }} disabled={busy}><Icon name="trash" /> {t('common.delete')}</button>
+      )}
       <p className="small muted mt-3">{t('insulin.care')}</p>
     </>
   )
@@ -218,17 +243,46 @@ function ExportRow() {
 
 const PAGE_DAYS = 90
 
-/** Every dose, a day at a time, newest first; older days load on request. */
-export function InsulinHistory() {
+/** One page of the history (at most PAGE_DAYS days, well inside the API's range limit), fetched on its own. */
+function HistoryPage({ from, to, first, last, onOlder, onOpen, onDelete }: { from: string; to: string; first: boolean; last: boolean; onOlder: () => void; onOpen: (d: InsulinDose) => void; onDelete: (d: InsulinDose) => void }) {
   const { t, fmt } = useApp()
+  const r = useApi<{ items: InsulinDose[] }>(`/api/v1/insulin?from=${from}&to=${to}`)
+  const list = r.data ? insulinDays(r.data.items) : []
+  return (
+    <>
+      {r.error && <ErrorBox error={r.error} onRetry={r.reload} t={t} stale={!!r.data} />}
+      {!r.data && !r.error && <Skeleton h={120} />}
+      {first && last && r.data && !list.length && <Empty icon="syringe" title={t('insulin.empty')}>{t('insulin.emptyHint')}</Empty>}
+      {list.map((day) => (
+        <section key={day.date} className="mb-3">
+          <div className="sec-t">
+            <span>{fmt.date(day.date)}</span>
+            <span className="num">{t('insulin.total', { n: fmtUnits(day.total) })}</span>
+          </div>
+          <div className="sect-b">
+            <div className="lrow !min-h-0 !py-2"><KindTotals day={day} /></div>
+            {day.doses.map((d) => <DoseRow key={d.id} d={d} onOpen={onOpen} onDelete={onDelete} />)}
+          </div>
+        </section>
+      ))}
+      {/* a page that failed keeps its retry, and the way further back stays open */}
+      {last && (r.data || r.error) && (
+        <button className="btn plain sm mb-3" onClick={onOlder}>
+          {t('insulin.older', { date: fmt.date(from, { day: 'numeric', month: 'short', year: 'numeric' }) })}
+        </button>
+      )}
+    </>
+  )
+}
+
+/** Every dose, a day at a time, newest first; older days load on request, a page at a time. */
+export function InsulinHistory() {
+  const { t } = useApp()
   const on = useInsulinOn()
   const today = localISO()
-  const [days, setDays] = useState(PAGE_DAYS)
-  const from = addDays(today, -(days - 1))
-  const r = useApi<{ items: InsulinDose[] }>(`/api/v1/insulin?from=${from}&to=${addDays(today, 1)}`)
+  const [pages, setPages] = useState(1)
   const [sheet, setSheet] = useState<{ dose: InsulinDose | null } | null>(null)
   const remove = useDelete()
-  const list = r.data ? insulinDays(r.data.items) : []
   return (
     <>
       {!on && (
@@ -240,31 +294,23 @@ export function InsulinHistory() {
       {on && (
         <button className="btn tinted mb-3" onClick={() => setSheet({ dose: null })}><Icon name="plus" /> {t('insulin.log')}</button>
       )}
-      {r.error && <ErrorBox error={r.error} onRetry={r.reload} t={t} />}
-      {!r.data && !r.error && <Skeleton h={120} />}
-      {r.data && !list.length && <Empty icon="syringe" title={t('insulin.empty')}>{t('insulin.emptyHint')}</Empty>}
-      {list.map((day) => (
-        <section key={day.date} className="mb-3">
-          <div className="sec-t">
-            <span>{fmt.date(day.date)}</span>
-            <span className="num">{t('insulin.total', { n: fmtUnits(day.total) })}</span>
-          </div>
-          <div className="sect-b">
-            <div className="lrow !min-h-0 !py-2"><KindTotals day={day} /></div>
-            {day.doses.map((d) => <DoseRow key={d.id} d={d} onOpen={(x) => setSheet({ dose: x })} onDelete={remove} />)}
-          </div>
-        </section>
+      {Array.from({ length: pages }, (_, i) => (
+        <HistoryPage
+          key={i}
+          from={addDays(today, -((i + 1) * PAGE_DAYS - 1))}
+          to={i === 0 ? addDays(today, 1) : addDays(today, -i * PAGE_DAYS)}
+          first={i === 0}
+          last={i === pages - 1}
+          onOlder={() => setPages((n) => n + 1)}
+          onOpen={(x) => setSheet({ dose: x })}
+          onDelete={remove}
+        />
       ))}
-      {r.data && (
-        <button className="btn plain sm mb-3" onClick={() => setDays((d) => d + PAGE_DAYS)}>
-          {t('insulin.older', { date: fmt.date(from, { day: 'numeric', month: 'short', year: 'numeric' }) })}
-        </button>
-      )}
       <Section footer={t('insulin.exportHint')}>
         <ExportRow />
       </Section>
       <p className="small muted mb-6">{t('insulin.care')}</p>
-      <DoseSheet open={!!sheet} dose={sheet?.dose ?? null} date={today} onClose={() => setSheet(null)} />
+      <DoseSheet open={!!sheet} dose={sheet?.dose ?? null} date={today} onClose={() => setSheet(null)} onDelete={remove} />
     </>
   )
 }
@@ -276,7 +322,15 @@ export function InsulinSettingsPage() {
   const conf = user.settings.insulin
   const on = !!conf?.enabled
   const [name, setName] = useState(conf?.defaultInsulin ?? '')
-  const save = (next: Partial<NonNullable<typeof conf>>) => patch({ settings: { insulin: { enabled: on, ...conf, ...next } } })
+  // the server replaces settings.insulin as a whole: saves go one after another, each carrying every
+  // edit made here so far, so a product typed and a kind tapped right after cannot undo each other
+  const edits = useRef<Partial<NonNullable<typeof conf>>>({})
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const save = (next: Partial<NonNullable<typeof conf>>) => {
+    edits.current = { ...edits.current, ...next }
+    queue.current = queue.current.then(() => patch({ settings: { insulin: { enabled: on, ...conf, ...edits.current } } }))
+    return queue.current
+  }
   return (
     <>
       <Section footer={t('insulin.settingHint')}>

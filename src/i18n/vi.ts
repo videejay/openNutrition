@@ -681,6 +681,7 @@ const vi: Record<MessageKey, string> = {
   'insulin.product': "Insulin (sản phẩm)",
   'insulin.productPlaceholder': "vd. Humalog, Lantus",
   'insulin.glucose': "Đường huyết (mg/dL, không bắt buộc)",
+  'insulin.glucoseRange': "Nhập từ {min} đến {max} mg/dL.",
   'insulin.note': "Ghi chú",
   'insulin.care': "Chỉ là nhật ký những gì bạn đã tiêm: openNutrition không tính hay kiểm tra liều. Hãy làm theo đội ngũ điều trị của bạn.",
   'insulin.offHint': "Nhật ký insulin đang tắt. Lịch sử vẫn được giữ; bật trong",

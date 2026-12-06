@@ -38,3 +38,15 @@ describe('the insulin card on Today', () => {
     expect(optionalCardOn('meals', {})).toBe(true)
   })
 })
+
+describe('takenAtOf', () => {
+  it('writes the wall clock with the offset, and a small-hours dose after a late day start on the next date', async () => {
+    const { takenAtOf } = await import('@/components/Insulin')
+    const a = takenAtOf('2026-11-07', '08:15')
+    expect(a).toMatch(/^2026-11-07T08:15:00[+-]\d{2}:\d{2}$/)
+    expect(new Date(a).getHours()).toBe(8)
+    expect(takenAtOf('2026-11-07', '01:30', 4).slice(0, 16)).toBe('2026-11-08T01:30')
+    expect(takenAtOf('2026-11-07', '05:00', 4).slice(0, 10)).toBe('2026-11-07')
+    expect(takenAtOf('2026-11-07', '04:00', 4).slice(0, 10)).toBe('2026-11-07')
+  })
+})
