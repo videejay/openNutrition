@@ -688,6 +688,7 @@ const en = {
   'insulin.product': "Insulin (product)",
   'insulin.productPlaceholder': "e.g. Humalog, Lantus",
   'insulin.glucose': "Blood glucose (mg/dL, optional)",
+  'insulin.glucoseRange': "Enter {min} to {max} mg/dL.",
   'insulin.note': "Note",
   'insulin.care': "A log of what you gave, nothing more: openNutrition does not calculate or check doses. Follow your care team.",
   'insulin.offHint': "The insulin log is switched off. Your history stays here; switch it on in",

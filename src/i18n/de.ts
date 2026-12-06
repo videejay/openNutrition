@@ -689,6 +689,7 @@ const de: Record<MessageKey, string> = {
   'insulin.product': "Insulin (Präparat)",
   'insulin.productPlaceholder': "z. B. Humalog, Lantus",
   'insulin.glucose': "Blutzucker (mg/dL, optional)",
+  'insulin.glucoseRange': "Bitte {min} bis {max} mg/dL eingeben.",
   'insulin.note': "Notiz",
   'insulin.care': "Nur ein Protokoll dessen, was du gegeben hast: openNutrition berechnet oder prüft keine Dosis. Halte dich an dein Behandlungsteam.",
   'insulin.offHint': "Das Insulin-Protokoll ist ausgeschaltet. Dein Verlauf bleibt erhalten; einschalten unter",
