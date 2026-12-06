@@ -48,13 +48,13 @@ interface History {
   days: DayRow[]
   weeks: Avg[]
   months: Avg[]
-  consistency: { days: number; loggedDays: number; share: number; averageMealsPerLoggedDay: number; currentStreak: number; incompleteDays: number }
+  consistency: { days: number; loggedDays: number; share: number; averageMealsPerLoggedDay: number; currentStreak: number; longestStreak: number; incompleteDays: number }
   supplements: { name: string; unit: string; byDate: Record<string, number> }[]
   bodyWeights: { date: string; weightKg: number }[]
   weightGoal: { kg: number; source: 'opengym' | 'manual' } | null
 }
 
-const RANGES = ['7', '30', '90', '365'] as const
+const RANGES = ['7', '30', '90', '365', 'all'] as const
 const MICROS: NutrientCode[] = ['fibre', 'sugars', 'sodium', 'potassium', 'calcium', 'magnesium', 'iron', 'zinc', 'vitamin_c', 'vitamin_d', 'vitamin_b12', 'caffeine', 'saturated_fat']
 const MACRO_FALLBACK: Record<string, string> = { protein: 'var(--protein)', carbohydrate: 'var(--carbs)', fat: 'var(--fat)' }
 const ms = (iso: string) => Date.parse(iso + 'T12:00:00Z')
@@ -64,7 +64,9 @@ export default function StatsPage() {
   const router = useRouter()
   const [range, setRange] = useState<(typeof RANGES)[number]>('30')
   const to = localISO()
-  const from = addDays(to, -(Number(range) - 1))
+  // "all" starts at the first entry or weigh-in; the server knows where that is
+  const from = range === 'all' ? 'all' : addDays(to, -(Number(range) - 1))
+  const long = range === 'all' || Number(range) > 90
   const h = useApi<History>(`/api/v1/analytics/history?from=${from}&to=${to}`)
   const year = useApi<{ days: (RingValues & { date: string; logged: boolean })[] }>(`/api/v1/analytics/rings?from=${addDays(to, -370)}&to=${to}`)
   const rings = userRings(user)
@@ -126,7 +128,7 @@ export default function StatsPage() {
   const suppSel = data?.supplements[supp]
   const suppPts: ChartPoint[] = suppSel ? Object.entries(suppSel.byDate).sort().map(([d, v]) => ({ t: ms(d), y: v, d })) : []
   const heatDays: HeatDay[] = (year.data?.days ?? []).map((d) => ({ date: d.date, value: d.values[heatMetric], goal: d.targets[heatMetric], logged: d.logged }))
-  const avgs = data ? (Number(range) > 90 ? data.months : data.weeks) : []
+  const avgs = data ? (long ? data.months : data.weeks) : []
   const nothing = data && data.consistency.loggedDays === 0 && data.bodyWeights.length === 0
   const chart = { formatDate: short, monthName, empty: t('insights.noData') }
   // "2026-W37" -> "KW 37", "2026-10" -> "Okt. 2026"
@@ -153,7 +155,7 @@ export default function StatsPage() {
       {data && (
         <div className="tiles">
           <div className="tile"><div className="l"><Icon name="calendar" />{t('insights.tile.logged')}</div><div className="v">{data.consistency.loggedDays}<small> / {data.consistency.days}</small></div></div>
-          <div className="tile"><div className="l"><Icon name="flame" />{t('insights.tile.streak')}</div><div className="v">{data.consistency.currentStreak}<small> {t('insights.tile.days')}</small></div></div>
+          <div className="tile"><div className="l"><Icon name="flame" />{t('insights.tile.streak')}</div><div className="v">{data.consistency.currentStreak}<small> {t('insights.tile.days')}</small></div>{data.consistency.longestStreak > data.consistency.currentStreak && <div className="s">{t('insights.tile.longest', { n: data.consistency.longestStreak })}</div>}</div>
           <div className="tile"><div className="l"><Icon name="chartLine" />{t('insights.tile.avgEnergy')}</div><div className="v">{avgEnergy !== null ? fmt.energyNum(avgEnergy) : '–'}<small> {fmt.energyUnit}</small></div></div>
           <div className="tile"><div className="l"><Icon name="scale" />{t('insights.tile.weight')}</div><div className="v" style={{ fontSize: '1.375rem' }}>{wDelta === null ? '–' : `${wDelta > 0 ? '+' : ''}${fmt.num(fmt.weightValue(wDelta), 1)} ${fmt.weightUnit}`}</div></div>
         </div>
@@ -231,7 +233,7 @@ export default function StatsPage() {
           </section>
 
           <section className="card" aria-labelledby="avg-h">
-            <h2 id="avg-h" className="h-ic"><Icon name="chart" />{Number(range) > 90 ? t('insights.monthly') : t('insights.weekly')}</h2>
+            <h2 id="avg-h" className="h-ic"><Icon name="chart" />{long ? t('insights.monthly') : t('insights.weekly')}</h2>
             {avgs.filter((a) => a.loggedDays > 0).map((a) => {
               const e = a.average.energy
               const goal = lastTargets?.energy

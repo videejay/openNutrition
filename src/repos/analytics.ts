@@ -1,5 +1,5 @@
 // Charts and reports: day rows over a range, weigh-ins, body measurements, nutrient sources.
-import { and, asc, eq, gte, isNull, lte, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, isNull, lte, min, sql, type SQL } from 'drizzle-orm'
 import type { RepoCtx } from '.'
 
 type Tables = typeof import('@/db/schema')
@@ -48,6 +48,16 @@ export function analyticsRepo({ db, dialect, t }: RepoCtx) {
     /** Name, meal, food and nutrients of each entry (reports and patterns). */
     entryNutrients: (userId: string, from: string, to: string) =>
       db.select({ date: d.date, slot: d.mealSlot, foodId: d.foodId, name: d.name, nutrients: d.nutrients }).from(d).where(between(d.date, d.userId, userId, from, to)),
+    /** Every day with at least one entry up to a date, newest first: a streak looks past the chart's range. */
+    loggedDates: async (userId: string, to: string) =>
+      (await db.selectDistinct({ date: d.date }).from(d).where(and(eq(d.userId, userId), lte(d.date, to))).orderBy(desc(d.date))).map((r) => r.date),
+    /** The first day anything was logged or weighed: where "all" starts. */
+    async firstDate(userId: string): Promise<string | null> {
+      const [e] = await db.select({ v: min(d.date) }).from(d).where(eq(d.userId, userId))
+      const [w] = await db.select({ v: min(bw.date) }).from(bw).where(eq(bw.userId, userId))
+      const dates = [e?.v, w?.v].filter((x): x is string => !!x)
+      return dates.length ? dates.reduce((a, b) => (a < b ? a : b)) : null
+    },
     intakesBetween: (userId: string, from: string, to: string) => {
       const i = t.supplementIntakes
       return db.select().from(i).where(and(eq(i.userId, userId), gte(i.date, from), lte(i.date, to)))

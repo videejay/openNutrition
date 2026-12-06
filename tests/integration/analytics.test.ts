@@ -54,6 +54,22 @@ describe('history', () => {
     const gap = await call(historyRoute, 'GET', '/api/v1/analytics/history?from=2026-10-04&to=2026-10-10', { cookie: alice.cookie })
     expect(gap.json.consistency.currentStreak).toBe(0)
   })
+  it('counts the streak past the start of the range, and keeps the longest run', async () => {
+    // only one day on screen, but 10-08 follows nothing and 10-05/06 were two in a row
+    const r = await call(historyRoute, 'GET', '/api/v1/analytics/history?from=2026-10-08&to=2026-10-08', { cookie: alice.cookie })
+    expect(r.json.consistency).toMatchObject({ days: 1, currentStreak: 1, longestStreak: 2 })
+    const two = await call(historyRoute, 'GET', '/api/v1/analytics/history?from=2026-10-06&to=2026-10-06', { cookie: alice.cookie })
+    expect(two.json.consistency.currentStreak).toBe(2)
+  })
+  it('"all" starts at the first logged day, and only for the person asking', async () => {
+    const r = await call(historyRoute, 'GET', '/api/v1/analytics/history?from=all&to=2026-10-09', { cookie: alice.cookie })
+    expect(r.status).toBe(200)
+    expect(r.json.from).toBe('2026-10-05')
+    expect(r.json.days).toHaveLength(5)
+    const empty = await call(historyRoute, 'GET', '/api/v1/analytics/history?from=all&to=2026-10-09', { cookie: (await signUp('dora')).cookie })
+    expect(empty.json.from).toBe('2026-10-09')
+    expect((await call(historyRoute, 'GET', '/api/v1/analytics/history?from=all&to=nope', { cookie: alice.cookie })).status).toBe(400)
+  })
   it('averages over logged days only and labels them', async () => {
     const r = await call(historyRoute, 'GET', '/api/v1/analytics/history?from=2026-10-05&to=2026-10-11', { cookie: alice.cookie })
     const week = r.json.weeks.find((w: { period: string }) => w.period === '2026-W41')

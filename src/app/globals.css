@@ -639,6 +639,7 @@ button.hm-c { cursor: pointer; }
 .tile .l .icn { font-size: 0.875rem; color: var(--label); }
 .tile .v { font-size: 1.625rem; font-weight: 600; letter-spacing: -.026em; margin-top: 5px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .tile .v small { font-size: 0.875rem; font-weight: 400; color: var(--label-2); letter-spacing: 0; }
+.tile .s { color: var(--label-2); font-size: 0.75rem; margin-top: 3px; }
 .mrow { display: flex; align-items: center; gap: 9px; padding: 5px 0; }
 .mrow .nm { flex: 1; min-width: 0; font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mrow .bar { width: 74px; height: 5px; border-radius: 3px; background: var(--surface-2); flex: none; overflow: hidden; }
