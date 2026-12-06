@@ -132,11 +132,7 @@ export async function history(db: Db, user: User, from: string, to: string) {
   }
 
   const logged = days.filter((d) => d.logged)
-  // The range usually ends today, and an empty today is still open, not a broken streak:
-  // count back from yesterday until something is logged.
-  let streak = 0
-  const last = days.length && !days[days.length - 1].logged ? days.length - 2 : days.length - 1
-  for (let i = last; i >= 0 && days[i].logged; i--) streak++
+  const { current: streak, longest: longestStreak } = streaks(await repos(db).analytics.loggedDates(user.id, to), to)
   const weights = (await repos(db).analytics.weightsBetween(user.id, from, to)).map((w) => ({ date: w.date, weightKg: w.weightKg, source: w.source }))
 
   return {
@@ -151,6 +147,7 @@ export async function history(db: Db, user: User, from: string, to: string) {
       share: days.length ? logged.length / days.length : 0,
       averageMealsPerLoggedDay: logged.length ? logged.reduce((a, d) => a + d.meals, 0) / logged.length : 0,
       currentStreak: streak,
+      longestStreak,
       incompleteDays: logged.filter((d) => d.incomplete).length,
     },
     supplements: [...suppSeries.entries()].map(([key, v]) => ({ name: key.split('|')[0], unit: v.unit, byDate: v.byDate })),
@@ -257,6 +254,44 @@ export async function listMeasurements(db: Db, userId: string, from: string, to:
 export async function deleteMeasurement(db: Db, userId: string, id: string) {
   if (!z.uuid().safeParse(id).success) throw notFound('measurement')
   if (!(await repos(db).analytics.removeMeasurement(userId, id))) throw notFound('measurement')
+}
+
+const dayBefore = (date: string) => new Date(Date.parse(date + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10)
+
+/**
+ * Days logged in a row, over the whole history rather than the range on screen (a 400-day run
+ * would otherwise stop at the chart's edge). `dates` are the logged days up to `to`, newest first.
+ * The range usually ends today, and an empty today is still open, not a broken streak: then the
+ * current one counts back from yesterday.
+ */
+export function streaks(dates: string[], to: string) {
+  let current = 0
+  let expect = dates[0] === to ? to : dayBefore(to)
+  for (const d of dates) {
+    if (d !== expect) break
+    current++
+    expect = dayBefore(d)
+  }
+  let longest = 0
+  let run = 0
+  for (let i = 0; i < dates.length; i++) {
+    run = i > 0 && dates[i] === dayBefore(dates[i - 1]) ? run + 1 : 1
+    if (run > longest) longest = run
+  }
+  return { current, longest }
+}
+
+/** "All" reaches back to the first entry or weigh-in, at most ten years, so one request stays bounded. */
+export const ALL_YEARS = 10
+
+export async function parseHistoryRange(db: Db, userId: string, params: URLSearchParams) {
+  if (params.get('from') !== 'all') return parseRange(params)
+  const to = z.iso.date().safeParse(params.get('to'))
+  if (!to.success) throw new HttpError(400, 'invalid_range', 'to must be a date')
+  const first = await repos(db).analytics.firstDate(userId)
+  const floor = `${Number(to.data.slice(0, 4)) - ALL_YEARS}${to.data.slice(4)}`
+  const from = !first || first > to.data ? to.data : first < floor ? floor : first
+  return { from, to: to.data }
 }
 
 export function parseRange(params: URLSearchParams) {

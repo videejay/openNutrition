@@ -1,12 +1,12 @@
 import { repos } from '@/db/store'
-import { history, parseRange } from '@/modules/analytics/service'
+import { history, parseHistoryRange } from '@/modules/analytics/service'
 import { syncIfStale } from '@/modules/integration/opengym'
 import { withUser } from '@/server/api'
 import { json, route } from '@/server/http'
 
 export const GET = route(async (req) => {
   const { db, user } = await withUser(req)
-  const { from, to } = parseRange(new URL(req.url).searchParams)
+  const { from, to } = await parseHistoryRange(db, user.id, new URL(req.url).searchParams)
   // linked openGym weigh-ins (and its weight goal) are refreshed when the charts are opened,
   // at most every few hours; the goal is read back afterwards so the chart shows the synced one
   await syncIfStale(db, user.id)
