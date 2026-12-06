@@ -35,8 +35,8 @@ COPY --from=build --chown=app:app /app/public ./public
 COPY --from=build --chown=app:app /app/db/generated ./db/generated
 COPY --from=build --chown=app:app /app/db/legacy-drizzle ./db/legacy-drizzle
 # Claude Code (photo analysis): the Agent SDK runs the native Claude Code CLI, an optional package the
-# standalone trace leaves out, so the platform package is copied from the dependency install
-COPY --from=deps --chown=app:app /app/node_modules/@anthropic-ai/claude-agent-sdk-linux-* ./node_modules/@anthropic-ai/
+# standalone trace leaves out, so the @anthropic-ai packages (SDK and its platform binary) come from the dependency install
+COPY --from=deps --chown=app:app /app/node_modules/@anthropic-ai/ ./node_modules/@anthropic-ai/
 USER app
 EXPOSE 3000
 VOLUME ["/data"]
