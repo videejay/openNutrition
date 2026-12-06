@@ -168,14 +168,15 @@ export function searchFoodsQuery({ db, dialect, t }: RepoCtx, visible: SQL, inpu
   async function closeNames(): Promise<Food[]> {
     const longest = [...tokens].sort((a, b) => b.length - a.length)[0] ?? ''
     if (longest.length < 4) return []
-    // candidates share at least one run of three letters with the longest word
+    // candidates share a run of three letters with one of the words: with the longest only,
+    // "uncooked white rice" would look at nothing but cooked foods and miss the white rice
     const grams = new Set<string>()
-    for (let i = 0; i + 3 <= longest.length; i++) grams.add(longest.slice(i, i + 3))
+    for (const w of [...tokens].sort((a, b) => b.length - a.length)) for (let i = 0; i + 3 <= w.length; i++) grams.add(w.slice(i, i + 3))
     const base = where.slice(0, -1) // everything but the word match
     const candidates = await db
       .select()
       .from(foods)
-      .where(and(...base, sql`not (${allTokens})`, or(...[...grams].slice(0, 6).map((g) => like(g)))))
+      .where(and(...base, sql`not (${allTokens})`, or(...[...grams].slice(0, 16).map((g) => like(g)))))
       .limit(FUZZY_CANDIDATES)
     const seen = new Set<string>()
     return candidates
