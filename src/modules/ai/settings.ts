@@ -3,7 +3,8 @@
 import { z } from 'zod'
 import type { Db } from '@/db'
 import { repos } from '@/db/store'
-import { claudeCode, envAiConfig, visionProvider, type AiConfig, type AiErrorKind } from './providers'
+import { checkClaudeCode } from './claude-code'
+import { envAiConfig, visionProvider, type AiConfig, type AiErrorKind } from './providers'
 
 // only the stored row is cached; the environment is read fresh, so a config change applies at once
 let cache: { at: number; db: Db; saved: Partial<AiConfig> | undefined } | null = null
@@ -31,11 +32,13 @@ export const aiConfigSchema = z.object({
   anthropicApiKey: z.string().trim().max(400).default(''),
   clearAnthropicKey: z.boolean().default(false),
   anthropicModel: z.string().trim().max(120).default(''),
-  /** Claude Code on this server, for the admin's own photos: on or off, the bridge's address, and
-   * its secret (empty keeps the stored one) */
+  /** Claude Code for the admin's own photos: on or off, how it signs in ('login': the Claude Code
+   * login on this server; 'token': a setup token), and the token (empty keeps the stored one;
+   * `clearClaudeCodeToken` removes it) */
   claudeCode: z.boolean().optional(),
-  claudeCodeUrl: z.string().trim().max(300).default(''),
-  claudeCodeSecret: z.string().trim().max(200).default(''),
+  claudeCodeMethod: z.enum(['login', 'token']).default('login'),
+  claudeCodeToken: z.string().trim().max(400).default(''),
+  clearClaudeCodeToken: z.boolean().default(false),
   /** the admin's other accounts on this server that use it too; left out keeps the stored list */
   claudeCodeUserIds: z.array(z.string().uuid()).max(100).optional(),
   thirdParty: z.boolean().default(true),
@@ -43,23 +46,26 @@ export const aiConfigSchema = z.object({
 
 export async function saveAiConfig(db: Db, input: z.infer<typeof aiConfigSchema>, adminId?: string) {
   const { cfg } = await loadAiConfig(db)
-  const { clearKey, clearAnthropicKey, claudeCode: bridge, claudeCodeUserIds: picked, ...rest } = input
+  const { clearKey, clearAnthropicKey, claudeCode: ccOn, claudeCodeUserIds: picked, claudeCodeMethod, claudeCodeToken, clearClaudeCodeToken, ...rest } = input
   const owner = adminId ?? cfg.claudeCodeUserId
   // the list is the owner's list of their own accounts: it does not pass to another admin, and
   // only accounts that exist on this server go in
   let also = owner === cfg.claudeCodeUserId ? (cfg.claudeCodeUserIds ?? []) : []
-  if (bridge && picked) {
+  if (ccOn && picked) {
     const wanted = [...new Set(picked)].filter((id) => id !== owner)
     also = await repos(db).account.existingIds(wanted)
   }
-  // undefined leaves the bridge as it is (an older page that does not know about it)
+  // a stored token belongs to the admin who saved it: another admin never inherits it
+  const sameOwner = owner === cfg.claudeCodeUserId
+  const token = claudeCodeMethod === 'token' ? claudeCodeToken || (!clearClaudeCodeToken && sameOwner ? cfg.claudeCodeToken : '') : ''
+  // undefined leaves Claude Code as it is (an older page that does not know about it)
   const cc =
-    bridge === undefined
-      ? { claudeCodeUrl: cfg.claudeCodeUrl, claudeCodeSecret: cfg.claudeCodeSecret, claudeCodeUserId: cfg.claudeCodeUserId, claudeCodeUserIds: cfg.claudeCodeUserIds ?? [] }
-      : bridge
+    ccOn === undefined
+      ? { claudeCodeToken: cfg.claudeCodeToken, claudeCodeUserId: cfg.claudeCodeUserId, claudeCodeUserIds: cfg.claudeCodeUserIds ?? [] }
+      : ccOn
         ? // it belongs to the admin who switches it on: their Claude plan, their photos, nobody else's
-          { claudeCodeUrl: rest.claudeCodeUrl || cfg.claudeCodeUrl, claudeCodeSecret: rest.claudeCodeSecret || ((rest.claudeCodeUrl || cfg.claudeCodeUrl) === cfg.claudeCodeUrl ? cfg.claudeCodeSecret : ''), claudeCodeUserId: owner, claudeCodeUserIds: also }
-        : { claudeCodeUrl: cfg.claudeCodeUrl, claudeCodeSecret: cfg.claudeCodeSecret, claudeCodeUserId: '', claudeCodeUserIds: [] }
+          { claudeCodeToken: token, claudeCodeUserId: owner, claudeCodeUserIds: also }
+        : { claudeCodeToken: '', claudeCodeUserId: '', claudeCodeUserIds: [] }
   // a stored key is only kept for the same address: it never goes to a host it was not made for
   const keep = !clearKey && (rest.baseUrl || cfg.baseUrl) === cfg.baseUrl
   const value: AiConfig = {
@@ -84,17 +90,17 @@ export async function resetAiConfig(db: Db, adminId?: string) {
   return publicAiConfig(db, adminId)
 }
 
-/** Is the Claude Code bridge there and does it take the secret? */
-export async function testClaudeCode(db: Db): Promise<{ ok: boolean; code?: AiErrorKind }> {
+/** Is Claude Code signed in and answering for the admin who switched it on? */
+export async function testClaudeCode(db: Db): Promise<{ ok: boolean; code?: AiErrorKind; message?: string }> {
   const { cfg } = await loadAiConfig(db)
-  if (!cfg.claudeCodeUrl || !cfg.claudeCodeSecret) return { ok: false, code: 'unavailable' }
-  const code = await claudeCode(cfg).diagnose!(AbortSignal.timeout(15_000))
-  return code ? { ok: false, code } : { ok: true }
+  if (!cfg.claudeCodeUserId) return { ok: false, code: 'unavailable' }
+  const r = await checkClaudeCode(cfg.claudeCodeToken, AbortSignal.timeout(90_000))
+  return 'error' in r ? { ok: false, code: r.error, message: r.message } : { ok: true }
 }
 
 export async function publicAiConfig(db: Db, viewerId?: string) {
   const { cfg, fromApp } = await loadAiConfig(db)
-  const { apiKey, anthropicApiKey, claudeCodeSecret, claudeCodeUserId, claudeCodeUserIds, ...rest } = cfg
+  const { apiKey, anthropicApiKey, claudeCodeToken, claudeCodeUserId, claudeCodeUserIds, ...rest } = cfg
   const mine = !!claudeCodeUserId && claudeCodeUserId === viewerId
   // only the admin whose Claude plan it is sees and picks the accounts
   const on = new Set(claudeCodeUserIds ?? [])
@@ -105,10 +111,11 @@ export async function publicAiConfig(db: Db, viewerId?: string) {
     : []
   return {
     ...rest,
-    claudeCode: !!(cfg.claudeCodeUrl && claudeCodeSecret && claudeCodeUserId),
+    claudeCode: !!claudeCodeUserId,
     claudeCodeMine: mine,
     claudeCodeAccounts: accounts,
-    hasClaudeCodeSecret: !!claudeCodeSecret,
+    claudeCodeMethod: claudeCodeToken ? 'token' : 'login',
+    hasClaudeCodeToken: !!claudeCodeToken,
     hasKey: !!apiKey,
     keyHint: apiKey ? '…' + apiKey.slice(-4) : null,
     hasAnthropicKey: !!anthropicApiKey,

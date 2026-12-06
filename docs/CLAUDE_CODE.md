@@ -1,87 +1,55 @@
 # Meal photos through Claude Code (your own Claude plan, no API key)
 
-If you run your own openNutrition server and have a Claude plan (Pro or Max), your photos can be
-read by Claude Code on that server. Nothing extra to pay, no API key.
+If you have a Claude plan (Pro or Max), your meal photos can be read by Claude Code, run by your
+openNutrition server. Nothing extra to pay, no API key, and no second service to run.
 
-## What it is, and who it is for
-
-[Claude Code](https://code.claude.com) is Anthropic's own program. You install it on your server
-and sign in to it yourself, with your own Claude account. Beside it runs a small service from this
-repository, the bridge (`scripts/claude-code-bridge.mjs`). When you take a meal photo,
-openNutrition hands it to the bridge, the bridge asks the unmodified `claude` program, and the
-answer comes back. openNutrition never sees or stores your Claude login.
-
-**It is for your own photos only.** Anthropic's terms say each person has to use their own
-credentials, and that one person's plan may not be passed on to others
-([Authentication and credential use](https://code.claude.com/docs/en/legal-and-compliance)). So
-openNutrition uses the bridge only for the account that switched it on, and for the other
-accounts on the server that this admin switches on as their own (a second login, a test
-account). Everyone else on your server keeps the server's normal provider (Ollama, or an API
-key). Do not switch on accounts that belong to other people.
-
-People without a server (the Android app's "Use on this phone only") cannot use this: there is
-nowhere for Claude Code to run. They put in an API key instead.
+**It is for your own photos only.** Anthropic's terms say each person uses their own credentials,
+and one person's plan may not serve other people
+([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)). So Claude Code is
+used only for the account that switched it on, and for the other accounts on the server that this
+admin ticks as their own. Everyone else keeps the server's normal provider (Ollama, or an API key).
 
 ## Set it up
 
-1. On the server, as the user that will run the bridge: install Claude Code, run `claude`, and
-   sign in with `/login`.
-2. Make a secret and start the bridge:
-   ```sh
-   openssl rand -hex 24          # the secret
-   CLAUDE_CODE_BRIDGE_SECRET=<secret> CLAUDE_CODE_BRIDGE_HOST=<address> node scripts/claude-code-bridge.mjs
-   ```
-   `CLAUDE_CODE_BRIDGE_HOST` is the address the openNutrition server reaches it at: `127.0.0.1`
-   when both run on the same machine without Docker; with Docker the host's address on the
-   Docker or home network. Never an address the internet can reach. Keep it running with systemd
-   (an example unit is at the end).
-3. In openNutrition, as the admin: Settings, AI meal photos, **Claude Code on this server**.
-   Switch it on, put in the bridge's address (`http://<address>:8788`) and the secret, save. The
-   page tells you whether the bridge answers.
+In openNutrition, as the admin: **Settings, Photo analysis, Claude Code on this server**.
 
-From then on your photos go through Claude Code. The other settings on that page stay as they
-are and apply to everyone else.
+1. Switch on **Use my Claude plan for my photos**.
+2. Choose how Claude Code signs in:
+   - **The login on this server.** On the server, as the user that runs openNutrition, install
+     Claude Code, run `claude` and sign in with `/login`. Nothing is stored in openNutrition.
+     Works when the server runs without Docker, or when Claude Code is signed in inside the
+     container.
+   - **A setup token.** On a computer where Claude Code is signed in, run `claude setup-token`
+     and paste the token it prints. This works with Docker too. The token is kept in the app's
+     settings, and only the admin who saved it can use it.
+3. **Save and test.** The page tells you whether Claude Code answered, or what is missing
+   (not signed in, the plan's limit reached, Claude Code not installed).
 
-If you have more than one account on the server, the same section then lists the other accounts
-under **My other accounts on this server**. Switch on the ones that are yours. Only the admin
-who connected Claude Code sees and changes this list; switching Claude Code off empties it.
+From then on your photos go through Claude Code. The other settings on that page apply to
+everyone else.
 
-## What the bridge does with a photo
+If there are more accounts on the server, the same section lists them under **My other
+accounts on this server**. Switch on only the accounts that are yours.
 
-It writes the photo into an empty temporary folder and runs
+## What happens to a photo
 
-```
-claude -p "<what to look for>" --tools Read --allowedTools Read --restricted
-       --strict-mcp-config --no-session-persistence --output-format json --json-schema <schema>
-```
+The photo and the question go to Claude Code as one message, in a fresh session that keeps
+nothing. Claude Code has **no tools**: it cannot read files, run commands or reach the network. It
+returns the answer in the app's format, and the app checks it like any other provider's answer.
 
-in that folder: Claude Code may only read, only in that folder, without your own settings, hooks
-or MCP servers, and keeps no session. The folder is deleted afterwards. The bridge only answers
-requests that carry the secret, takes at most two photos at a time, and has no other function.
-
-Options (environment): `CLAUDE_CODE_BRIDGE_PORT` (8788), `CLAUDE_CODE_BIN` (`claude`),
-`CLAUDE_CODE_MODEL` (your Claude Code's default; `sonnet` is quicker), `CLAUDE_CODE_TIMEOUT_MS`
-(120000).
+Claude Code runs with a short list of environment variables (its path, its home folder for the
+login, and the token if you use one). The database and the app's own secrets are not passed to it.
 
 ## When it does not work
 
-The app says which it is: the bridge is not running or not reachable, the secret differs, Claude
-Code is signed out on the server (`claude`, `/login` again), or your plan has reached its limit
-for now (wait, or add a food by hand).
+- **Not signed in:** sign in on the server (`claude`, then `/login`), or paste a setup token.
+- **The plan's limit is reached:** wait, or add the food by hand.
+- **Claude Code not installed or cannot start:** nothing to install by hand. The Claude Agent SDK
+  comes with its runtime, both in the container and with a plain `npm ci`.
 
-## systemd
+## Notes
 
-```ini
-[Unit]
-Description=openNutrition: Claude Code bridge (photo analysis with the owner's Claude plan)
-After=network-online.target
-
-[Service]
-EnvironmentFile=/etc/opennutrition/claude-code-bridge.env
-ExecStart=/usr/bin/node /opt/opennutrition/scripts/claude-code-bridge.mjs
-Restart=on-failure
-User=<the user signed in to Claude Code>
-
-[Install]
-WantedBy=multi-user.target
-```
+- A setup token is meant for Claude Code itself. Anthropic allows it only there, so using it in
+  openNutrition is at your own risk, and it can get your Claude account limited. An API key from
+  console.anthropic.com is the safe alternative (Settings, Photo analysis, Anthropic).
+- Options: none. The model is the one Claude Code uses by default.

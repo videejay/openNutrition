@@ -13,6 +13,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema'
 import { config } from '@/server/config'
 import { analysisJsonSchema, promptFor } from './schema'
+import { askClaudeCode, checkClaudeCode } from './claude-code'
 
 export interface VisionProvider {
   id: string
@@ -85,14 +86,13 @@ export interface AiConfig {
   anthropicApiKey: string
   anthropicModel: string
   /**
-   * Claude Code on this server (scripts/claude-code-bridge.mjs), signed in with one person's own
-   * Claude plan. Only that person's photos go there: `claudeCodeUserId`, the admin who switched
-   * it on, and `claudeCodeUserIds`, the other accounts on this server that admin says are their
-   * own. Everyone else on the server gets `provider`. Anthropic's terms do not allow one plan to
-   * serve other people.
+   * Claude Code (claude-code.ts), on one person's own Claude plan. Only that person's photos go
+   * there: `claudeCodeUserId`, the admin who switched it on, and `claudeCodeUserIds`, the other
+   * accounts on this server that admin says are their own. Everyone else on the server gets
+   * `provider`. Anthropic's terms do not allow one plan to serve other people. `claudeCodeToken`
+   * is a `claude setup-token`; empty means the Claude Code login on this server.
    */
-  claudeCodeUrl: string
-  claudeCodeSecret: string
+  claudeCodeToken: string
   claudeCodeUserId: string
   claudeCodeUserIds: string[]
   /** images leave this server; users must agree first */
@@ -112,9 +112,8 @@ export function envAiConfig(): AiConfig {
     model: c.OPENAI_COMPAT_MODEL ?? '',
     anthropicApiKey: c.ANTHROPIC_API_KEY ?? '',
     anthropicModel: c.ANTHROPIC_MODEL || ANTHROPIC_DEFAULT_MODEL,
-    // from the environment the bridge has no owner yet: the admin switches it on in the app
-    claudeCodeUrl: c.CLAUDE_CODE_BRIDGE_URL ?? '',
-    claudeCodeSecret: c.CLAUDE_CODE_BRIDGE_SECRET ?? '',
+    // from the environment there is no owner yet: the admin switches Claude Code on in the app
+    claudeCodeToken: '',
     claudeCodeUserId: '',
     claudeCodeUserIds: [],
     thirdParty: c.AI_PROVIDER === 'openai-compatible' || c.AI_PROVIDER === 'anthropic' ? true : c.AI_IS_THIRD_PARTY,
@@ -303,8 +302,6 @@ function anthropic(c: AiConfig): VisionProvider {
   }
 }
 
-const KINDS: AiErrorKind[] = ['unavailable', 'timeout', 'bad_response', 'auth', 'billing', 'rate_limit', 'overloaded', 'too_large', 'refused', 'model']
-
 /** A model that writes more than the app's limits allow is trimmed, not rejected. */
 function fit(v: unknown): unknown {
   const cut = (x: unknown, n: number) => (typeof x === 'string' && x.length > n ? x.slice(0, n - 1).trimEnd() + '…' : x)
@@ -322,44 +319,22 @@ function fit(v: unknown): unknown {
 }
 
 /**
- * Claude Code on this server, through the bridge beside it (scripts/claude-code-bridge.mjs). The
- * bridge runs Anthropic's own `claude` program, signed in by the person who runs the server; this
- * app never sees that login. Used for that one person only (providerFor).
+ * Claude Code (claude-code.ts): the Claude Agent SDK in this process, on the one person's own plan.
+ * Its answer is checked by the same schema as every other provider's.
  */
 export function claudeCode(c: AiConfig): VisionProvider {
-  const base = c.claudeCodeUrl.replace(/\/+$/, '')
-  const headers = { authorization: `Bearer ${c.claudeCodeSecret}`, 'content-type': 'application/json' }
-  const fail = (data: unknown, status: number) => {
-    const d = data as { error?: string; message?: string } | null
-    const kind = KINDS.includes(d?.error as AiErrorKind) ? (d!.error as AiErrorKind) : status === 401 ? 'auth' : 'bad_response'
-    // a wrong secret is this server's setting, not the person's Claude login
-    return new AiProviderError(kind, status === 401 ? 'The Claude Code bridge did not accept the secret' : (d?.message ?? 'Claude Code could not analyse the photo'))
-  }
   return {
     id: 'claude-code',
     model: 'Claude Code',
     thirdParty: true,
     async analyze(img, signal, locale = 'en', task) {
-      let res: Response
-      try {
-        res = await fetch(`${base}/analyze`, { method: 'POST', headers, signal, body: JSON.stringify({ image: img, prompt: task?.prompt ?? promptFor(locale), schema: task?.schema ?? analysisJsonSchema }) })
-      } catch {
-        if (signal.aborted) throw new AiProviderError('timeout', 'Claude Code did not answer in time')
-        throw new AiProviderError('unavailable', 'The Claude Code bridge on this server is not running')
-      }
-      const data = (await res.json().catch(() => null)) as { output?: unknown } | null
-      if (!res.ok || !data || data.output == null) throw fail(data, res.status)
-      return task ? data.output : fit(data.output)
+      const r = await askClaudeCode({ prompt: task?.prompt ?? promptFor(locale), schema: (task?.schema ?? analysisJsonSchema) as Record<string, unknown>, image: img || undefined, token: c.claudeCodeToken, signal })
+      if ('error' in r) throw new AiProviderError(r.error, r.message)
+      return task ? r.output : fit(r.output)
     },
     async diagnose(signal) {
-      try {
-        const res = await fetch(`${base}/health`, { headers, signal })
-        if (res.status === 401) return 'auth'
-        const d = (await res.json().catch(() => null)) as { ok?: boolean } | null
-        return res.ok && d?.ok ? null : 'unavailable'
-      } catch {
-        return 'unavailable'
-      }
+      const r = await checkClaudeCode(c.claudeCodeToken, signal)
+      return 'error' in r ? r.error : null
     },
     async ping(signal) {
       return (await this.diagnose!(signal)) === null
@@ -378,7 +353,7 @@ export function providerFor(c: AiConfig, userId: string): VisionProvider | null 
 
 /** Without an owner the list counts for nothing: it is that person's list of their accounts. */
 export function usesClaudeCode(c: AiConfig, userId: string): boolean {
-  if (!c.claudeCodeUrl || !c.claudeCodeSecret || !c.claudeCodeUserId) return false
+  if (!c.claudeCodeUserId) return false
   return c.claudeCodeUserId === userId || (c.claudeCodeUserIds ?? []).includes(userId)
 }
 

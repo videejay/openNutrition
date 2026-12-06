@@ -661,7 +661,7 @@ function PhotosPage() {
   )
 }
 
-type AiCfg = { provider: 'none' | 'ollama' | 'openai-compatible' | 'anthropic' | 'mock'; ollamaBaseUrl: string; ollamaModel: string; baseUrl: string; model: string; anthropicModel: string; thirdParty: boolean; hasKey: boolean; keyHint: string | null; hasAnthropicKey: boolean; anthropicKeyHint: string | null; claudeCode: boolean; claudeCodeMine: boolean; claudeCodeAccounts?: { id: string; name: string; email: string; on: boolean }[]; claudeCodeUrl: string; hasClaudeCodeSecret: boolean; fromApp: boolean }
+type AiCfg = { provider: 'none' | 'ollama' | 'openai-compatible' | 'anthropic' | 'mock'; ollamaBaseUrl: string; ollamaModel: string; baseUrl: string; model: string; anthropicModel: string; thirdParty: boolean; hasKey: boolean; keyHint: string | null; hasAnthropicKey: boolean; anthropicKeyHint: string | null; claudeCode: boolean; claudeCodeMine: boolean; claudeCodeAccounts?: { id: string; name: string; email: string; on: boolean }[]; claudeCodeMethod: 'login' | 'token'; hasClaudeCodeToken: boolean; fromApp: boolean }
 /** Claude models that read photos, best first. The admin can type any other model id. */
 const CLAUDE_MODELS = [
   { id: 'claude-opus-5-5', label: 'Opus 5.5' },
@@ -695,23 +695,36 @@ function AiSetup({ onSaved }: { onSaved: () => void }) {
  */
 function ClaudeCodeSetup({ cur, onSaved, t }: { cur: AiCfg; onSaved: () => void; t: ReturnType<typeof useApp>['t'] }) {
   const [on, setOn] = useState(cur.claudeCode && cur.claudeCodeMine)
-  const [url, setUrl] = useState(cur.claudeCodeUrl || 'http://host.docker.internal:8788')
-  const [secret, setSecret] = useState('')
+  const [method, setMethod] = useState<'login' | 'token'>(cur.claudeCodeMethod ?? 'login')
+  const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; code?: string } | null>(null)
   const takenByOther = cur.claudeCode && !cur.claudeCodeMine
   const accounts = cur.claudeCodeAccounts ?? []
   const [also, setAlso] = useState(() => accounts.filter((a) => a.on).map((a) => a.id))
-  /** `ids` is a tick in the account list: saved at once, without testing the bridge again */
+  /** `ids` is a tick in the account list: saved at once, without testing Claude Code again */
   async function save(next: boolean, ids?: string[]) {
     setBusy(true)
     setResult(null)
     try {
       await api('/api/v1/admin/ai', {
         method: 'PUT',
-        body: { provider: cur.provider === 'mock' ? 'none' : cur.provider, ollamaBaseUrl: cur.ollamaBaseUrl, ollamaModel: cur.ollamaModel, baseUrl: cur.baseUrl, model: cur.model, anthropicModel: cur.anthropicModel, thirdParty: cur.thirdParty, claudeCode: next, claudeCodeUrl: url.trim(), claudeCodeSecret: secret.trim(), ...(ids ? { claudeCodeUserIds: ids } : {}) },
+        body: {
+          provider: cur.provider === 'mock' ? 'none' : cur.provider,
+          ollamaBaseUrl: cur.ollamaBaseUrl,
+          ollamaModel: cur.ollamaModel,
+          baseUrl: cur.baseUrl,
+          model: cur.model,
+          anthropicModel: cur.anthropicModel,
+          thirdParty: cur.thirdParty,
+          claudeCode: next,
+          claudeCodeMethod: method,
+          // an empty token keeps the stored one; a tick in the list never sends a half-typed token
+          claudeCodeToken: method === 'token' && !ids ? token.trim() : '',
+          ...(ids ? { claudeCodeUserIds: ids } : {}),
+        },
       })
-      setSecret('')
+      setToken('')
       if (next && !ids) setResult(await api<{ ok: boolean; code?: string }>('/api/v1/admin/ai/test?what=claude-code', { method: 'POST' }).catch(() => ({ ok: false })))
       toast(t('common.saved'))
       onSaved()
@@ -721,6 +734,7 @@ function ClaudeCodeSetup({ cur, onSaved, t }: { cur: AiCfg; onSaved: () => void;
       setBusy(false)
     }
   }
+  const failText = result?.code === 'auth' ? 'ai.cc.notSignedIn' : result?.code === 'rate_limit' ? 'ai.cc.limit' : result?.code === 'unavailable' ? 'ai.cc.unavailable' : 'ai.cc.failed'
   return (
     <section className="sect" id="claude-code">
       <span className="sect-t">{t('ai.cc.title')}</span>
@@ -732,18 +746,32 @@ function ClaudeCodeSetup({ cur, onSaved, t }: { cur: AiCfg; onSaved: () => void;
         {takenByOther && <p className="callout">{t('ai.cc.other')}</p>}
         {on && (
           <>
-            <label className="lbl" htmlFor="cc-url">{t('ai.cc.address')}</label>
-            <input id="cc-url" className="field on2 mb-3" inputMode="url" autoCapitalize="off" value={url} onChange={(e) => setUrl(e.target.value)} />
-            <label className="lbl" htmlFor="cc-secret">{t('ai.cc.secret')}</label>
-            <input id="cc-secret" className="field on2 mb-1" type="password" autoComplete="off" autoCapitalize="off" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={cur.hasClaudeCodeSecret ? t('ai.cc.secretKept') : ''} />
-            <p className="small muted mb-3">{t('ai.cc.how')}</p>
+            <fieldset className="mb-3 border-0 p-0">
+              <legend className="lbl">{t('ai.cc.method')}</legend>
+              {(['login', 'token'] as const).map((m) => (
+                <label key={m} className="flex items-start gap-2 py-2 cursor-pointer">
+                  <input type="radio" name="cc-method" className="mt-1" checked={method === m} onChange={() => setMethod(m)} disabled={busy} />
+                  <span className="text-[0.9375rem]">
+                    {t(m === 'login' ? 'ai.cc.methodLogin' : 'ai.cc.methodToken')}
+                    <span className="block small muted">{t(m === 'login' ? 'ai.cc.methodLoginHint' : 'ai.cc.methodTokenHint')}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            {method === 'token' && (
+              <>
+                <label className="lbl" htmlFor="cc-token">{t('ai.cc.token')}</label>
+                <input id="cc-token" className="field on2 mb-1" type="password" autoComplete="off" autoCapitalize="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder={cur.hasClaudeCodeToken ? t('ai.cc.tokenKept') : ''} />
+                <p className="small muted mb-3">{t('ai.cc.tokenWarn')}</p>
+              </>
+            )}
             {result && (
               <div className={'banner ' + (result.ok ? 'info' : 'bad')}>
                 <Icon name={result.ok ? 'checkCircle' : 'warning'} />
-                <span>{result.ok ? t('ai.cc.ok') : t(result.code === 'auth' ? 'ai.cc.badSecret' : 'ai.cc.notRunning')}</span>
+                <span>{t(result.ok ? 'ai.cc.ok' : failText)}</span>
               </div>
             )}
-            <button className="btn primary" disabled={busy || !url.trim() || (!secret.trim() && !cur.hasClaudeCodeSecret)} onClick={() => void save(true)}>{busy ? t('common.loading') : t('ai.saveTest')}</button>
+            <button className="btn primary" disabled={busy || (method === 'token' && !token.trim() && !cur.hasClaudeCodeToken)} onClick={() => void save(true)}>{busy ? t('common.loading') : t('ai.saveTest')}</button>
             {cur.claudeCode && cur.claudeCodeMine && (
               <div className="mt-4">
                 <span className="lbl">{t('ai.cc.accounts')}</span>

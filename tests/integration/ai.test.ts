@@ -271,21 +271,21 @@ describe('admin sets up the provider in the app', () => {
     const { GET: getCfg, PUT: putCfg, DELETE: resetCfg } = await import('@/app/api/v1/admin/ai/route')
     const { loadAiConfig } = await import('@/modules/ai/settings')
     const { providerFor } = await import('@/modules/ai/providers')
-    const base = { provider: 'ollama', claudeCode: true, claudeCodeUrl: 'http://127.0.0.1:8788', claudeCodeSecret: 's'.repeat(24) }
+    const base = { provider: 'ollama', claudeCode: true, claudeCodeMethod: 'token', claudeCodeToken: 't'.repeat(40) }
     const on = await call(putCfg, 'PUT', '/x', { cookie: alice.cookie, body: base })
     expect(on.json).toMatchObject({ claudeCode: true, claudeCodeMine: true })
     // every other account is listed, none switched on, and the admin is not in their own list
     expect(on.json.claudeCodeAccounts).toEqual([expect.objectContaining({ id: bob.id, email: bob.email, on: false })])
     expect(providerFor((await loadAiConfig(h.db)).cfg, bob.id)?.id).toBe('ollama')
     // ticking one: an id that is no account here, and the admin's own, are dropped
-    const picked = await call(putCfg, 'PUT', '/x', { cookie: alice.cookie, body: { ...base, claudeCodeSecret: '', claudeCodeUserIds: [bob.id, alice.id, '00000000-0000-4000-8000-000000000000'] } })
+    const picked = await call(putCfg, 'PUT', '/x', { cookie: alice.cookie, body: { ...base, claudeCodeToken: '', claudeCodeUserIds: [bob.id, alice.id, '00000000-0000-4000-8000-000000000000'] } })
     expect(picked.json.claudeCodeAccounts).toEqual([expect.objectContaining({ id: bob.id, on: true })])
     const cfg = (await loadAiConfig(h.db)).cfg
     expect(cfg.claudeCodeUserIds).toEqual([bob.id])
     expect(providerFor(cfg, bob.id)?.id).toBe('claude-code')
     expect(providerFor(cfg, alice.id)?.id).toBe('claude-code')
     // a save that says nothing about the list keeps it; the ticked account cannot see or change it
-    await call(putCfg, 'PUT', '/x', { cookie: alice.cookie, body: { ...base, claudeCodeSecret: '' } })
+    await call(putCfg, 'PUT', '/x', { cookie: alice.cookie, body: { ...base, claudeCodeToken: '' } })
     expect((await loadAiConfig(h.db)).cfg.claudeCodeUserIds).toEqual([bob.id])
     expect((await call(getCfg, 'GET', '/x', { cookie: bob.cookie })).status).toBe(403)
     // switching it off empties the list

@@ -6,7 +6,7 @@
 //
 //   DATABASE_URL=pglite:<catalogue> npx tsx scripts/bench/accuracy.ts --models claude:opus,claude:sonnet --n 60
 //
-//   --models   claude:<model> (through Claude Code on this machine, as the bridge does),
+//   --models   claude:<model> (through Claude Code, signed in on this machine; CLAUDE_CODE_OAUTH_TOKEN if set),
 //              ollama:<model>@<base url>, openai:<model>@<base url> (key in OPENAI_COMPAT_API_KEY),
 //              anthropic:<model> (key in ANTHROPIC_API_KEY)
 //   --n        plates (default 60)
@@ -23,8 +23,7 @@ import { visionProvider, type AiConfig } from '../../src/modules/ai/providers'
 import { analysisJsonSchema, parseAnalysis, promptFor } from '../../src/modules/ai/schema'
 import { matchCandidate } from '../../src/modules/ai/service'
 import { basisFromSnapshot, snapshotFromFood } from '../../src/modules/diary/snapshot'
-// @ts-expect-error a plain script without types
-import { analyze as claudeCodeAnalyze } from '../claude-code-bridge.mjs'
+import { askClaudeCode } from '../../src/modules/ai/claude-code'
 
 const BUCKET = 'https://storage.googleapis.com/nutrition5k_dataset/nutrition5k_dataset'
 const arg = (name: string, fallback: string) => {
@@ -95,13 +94,11 @@ const resolved = new Map<string, string>()
 function asker(spec: string): Ask {
   const [kind, rest] = [spec.slice(0, spec.indexOf(':')), spec.slice(spec.indexOf(':') + 1)]
   const [model, base] = rest.split('@')
-  const blank: AiConfig = { provider: 'none', ollamaBaseUrl: '', ollamaModel: '', baseUrl: '', apiKey: '', model: '', anthropicApiKey: '', anthropicModel: '', claudeCodeUrl: '', claudeCodeSecret: '', claudeCodeUserId: '', claudeCodeUserIds: [], thirdParty: true }
+  const blank: AiConfig = { provider: 'none', ollamaBaseUrl: '', ollamaModel: '', baseUrl: '', apiKey: '', model: '', anthropicApiKey: '', anthropicModel: '', claudeCodeToken: '', claudeCodeUserId: '', claudeCodeUserIds: [], thirdParty: true }
   if (kind === 'claude') {
     return async (jpeg) => {
-      const r = await claudeCodeAnalyze({ bin: process.env.CLAUDE_CODE_BIN ?? 'claude', model, timeoutMs: 180_000 }, { image: jpeg, prompt: promptFor('en'), schema: analysisJsonSchema })
-      if (r.error) throw new Error(`${r.error}: ${r.message}`)
-      // the alias ("sonnet") as the exact model that answered
-      if (r.model) resolved.set(spec, r.model)
+      const r = await askClaudeCode({ image: jpeg, prompt: promptFor('en'), schema: analysisJsonSchema, model, token: process.env.CLAUDE_CODE_OAUTH_TOKEN ?? '', timeoutMs: 180_000 })
+      if ('error' in r) throw new Error(`${r.error}: ${r.message}`)
       return r.output
     }
   }

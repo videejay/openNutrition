@@ -52,10 +52,6 @@ const schema = z.object({
   /** Claude through Anthropic's API: a key from console.anthropic.com (not a Claude.ai login) */
   ANTHROPIC_API_KEY: z.string().optional(),
   ANTHROPIC_MODEL: z.string().optional(),
-  /** Claude Code on this server (scripts/claude-code-bridge.mjs): its address and shared secret.
-   * Whose photos go there is chosen in the app, by the admin, for their own account only. */
-  CLAUDE_CODE_BRIDGE_URL: z.string().optional(),
-  CLAUDE_CODE_BRIDGE_SECRET: z.string().optional(),
   OLLAMA_BASE_URL: z.string().default('http://localhost:11434'),
   OLLAMA_MODEL: z.string().default('gemma3:4b'),
   OPENAI_COMPAT_BASE_URL: z.string().optional(),

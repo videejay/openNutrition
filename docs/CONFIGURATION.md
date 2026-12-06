@@ -24,7 +24,6 @@ Everything is in [`.env.example`](.env.example) with a comment per line. The one
 | `USDA_ENABLED`, `USDA_API_KEY` | `false` | Live USDA search (bulk import needs no key) |
 | `DSLD_ENABLED` | `true` | NIH supplement label search |
 | `AI_PROVIDER` | `none` | `ollama`, `anthropic` (Claude), `openai-compatible` or `mock`; the admin can also set it in the app |
-| `CLAUDE_CODE_BRIDGE_URL`, `CLAUDE_CODE_BRIDGE_SECRET` | none | Photos through Claude Code on this server with your own Claude plan, for your own account only: [docs/CLAUDE_CODE.md](CLAUDE_CODE.md) |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | none, `claude-opus-5-5` | Claude for meal photos and labels, with an API key from console.anthropic.com (billed per photo). A Claude.ai subscription cannot be used: Anthropic does not allow those in other apps |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | `localhost:11434`, `gemma3:4b` | Local vision model |
 | `OPENGYM_URL` | guessed | openGym server offered when linking (else `gym.<your domain>`) |

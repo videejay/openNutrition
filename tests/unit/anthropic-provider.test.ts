@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AiProviderError, visionProvider, type AiConfig } from '@/modules/ai/providers'
 import { parseAnalysis } from '@/modules/ai/schema'
 
-const cfg: AiConfig = { provider: 'anthropic', ollamaBaseUrl: '', ollamaModel: '', baseUrl: '', apiKey: 'sk-other-service', model: '', anthropicApiKey: 'sk-ant-test', anthropicModel: 'claude-opus-5-5', claudeCodeUrl: '', claudeCodeSecret: '', claudeCodeUserId: '', claudeCodeUserIds: [], thirdParty: true }
+const cfg: AiConfig = { provider: 'anthropic', ollamaBaseUrl: '', ollamaModel: '', baseUrl: '', apiKey: 'sk-other-service', model: '', anthropicApiKey: 'sk-ant-test', anthropicModel: 'claude-opus-5-5', claudeCodeToken: '', claudeCodeUserId: '', claudeCodeUserIds: [], thirdParty: true }
 
 const answer = { isFood: true, foods: [{ name: 'banana', label: 'Banane', searchTerms: ['bananas raw'], estimatedGrams: 110, portionDescription: null, confidence: 'high', notes: null }], uncertainties: [] }
 
