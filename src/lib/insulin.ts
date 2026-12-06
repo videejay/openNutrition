@@ -13,6 +13,8 @@ export interface InsulinDose {
   insulin: string | null
   glucose: number | null
   note: string | null
+  /** 'health': read from Apple Health, not logged here */
+  source: 'manual' | 'health'
 }
 
 export interface InsulinDay {

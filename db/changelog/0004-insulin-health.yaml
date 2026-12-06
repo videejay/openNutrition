@@ -1,0 +1,35 @@
+# Insulin doses read from Apple Health (src/lib/client/healthSync.ts): where a dose came from, and the
+# sample's id there, so the same sample is read in only once per person.
+databaseChangeLog:
+  - changeSet:
+      id: '0004-insulin-health'
+      author: opennutrition
+      preConditions:
+        - onFail: MARK_RAN
+        - onSqlOutput: IGNORE
+        - not:
+            - columnExists:
+                tableName: insulin_doses
+                columnName: external_id
+      changes:
+        - addColumn:
+            tableName: insulin_doses
+            columns:
+              - column:
+                  name: source
+                  type: '${text}'
+                  defaultValue: manual
+                  constraints:
+                    nullable: false
+              - column:
+                  name: external_id
+                  type: '${key_text}'
+        - createIndex:
+            tableName: insulin_doses
+            indexName: insulin_doses_user_external_uq
+            unique: true
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: external_id

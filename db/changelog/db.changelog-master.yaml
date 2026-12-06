@@ -37,3 +37,4 @@ databaseChangeLog:
   - include: { file: 0001-baseline/090-trigram-indexes.yaml, relativeToChangelogFile: true }
   - include: { file: 0002-search-text-fold-d/changelog.yaml, relativeToChangelogFile: true }
   - include: { file: 0003-insulin-doses.yaml, relativeToChangelogFile: true }
+  - include: { file: 0004-insulin-health.yaml, relativeToChangelogFile: true }

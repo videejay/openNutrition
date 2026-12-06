@@ -1,5 +1,5 @@
 // The insulin log (optional, settings.insulin): a person's doses.
-import { and, desc, eq, gte, lte } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, lte } from 'drizzle-orm'
 import type { RepoCtx } from '.'
 
 type Tables = typeof import('@/db/schema')
@@ -21,6 +21,19 @@ export function insulinRepo({ db, dialect, t }: RepoCtx) {
     async update(userId: string, id: string, set: DoseSet) {
       const [r] = await dialect.updateReturning(db, d, set, own(userId, id))
       return r ?? null
+    },
+    /**
+     * Doses read from Apple Health: each sample (externalId) once per person. Returns how many were new;
+     * the unique index catches a second phone sending the same sample at the same moment.
+     */
+    async addFromHealth(userId: string, rows: Omit<NewDose, 'userId'>[]): Promise<number> {
+      const ids = [...new Set(rows.map((r) => r.externalId).filter((e): e is string => !!e))]
+      if (!ids.length) return 0
+      const have = new Set((await db.select({ e: d.externalId }).from(d).where(and(eq(d.userId, userId), inArray(d.externalId, ids)))).map((r) => r.e))
+      const seen = new Set<string>()
+      const fresh = rows.filter((r) => r.externalId && !have.has(r.externalId) && !seen.has(r.externalId) && !!seen.add(r.externalId))
+      if (fresh.length) await dialect.insertOrIgnore(db, d, fresh.map((r) => ({ ...r, userId, source: 'health' as const })))
+      return fresh.length
     },
     /** false when there was none */
     async remove(userId: string, id: string): Promise<boolean> {

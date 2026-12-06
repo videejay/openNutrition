@@ -1,4 +1,4 @@
-﻿import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { call, freshDb, signUp } from '../helpers'
 import { GET as list, POST as add } from '@/app/api/v1/insulin/route'
 import { DELETE as del, PATCH as patch } from '@/app/api/v1/insulin/[id]/route'
@@ -26,9 +26,9 @@ describe('insulin log', () => {
     expect((await call(patchMe, 'PATCH', '/x', { cookie: ida.cookie, body: { settings: { insulin: { enabled: true, defaultKind: 'turbo' } } } })).status).toBe(400)
   })
   it('logs doses with optional product, glucose and note', async () => {
-    const r = await call(add, 'POST', '/x', { cookie: ida.cookie, body: dose({ units: 6.25, insulin: ' Humalog ', glucose: 142, note: 'FrÃ¼hstÃ¼ck' }) })
+    const r = await call(add, 'POST', '/x', { cookie: ida.cookie, body: dose({ units: 6.25, insulin: ' Humalog ', glucose: 142, note: 'Frühstück' }) })
     expect(r.status).toBe(201)
-    expect(r.json.item).toMatchObject({ date: '2026-11-02', units: 6.25, kind: 'bolus', insulin: 'Humalog', glucose: 142, note: 'FrÃ¼hstÃ¼ck' })
+    expect(r.json.item).toMatchObject({ date: '2026-11-02', units: 6.25, kind: 'bolus', insulin: 'Humalog', glucose: 142, note: 'Frühstück' })
     await call(add, 'POST', '/x', { cookie: ida.cookie, body: dose({ takenAt: '2026-11-02T21:00:00.000Z', units: 18, kind: 'basal' }) })
     await call(add, 'POST', '/x', { cookie: ida.cookie, body: dose({ date: '2026-11-03', takenAt: '2026-11-03T12:00:00.000Z', units: 2, kind: 'correction', insulin: '' }) })
     const l = await call(list, 'GET', range, { cookie: ida.cookie })
@@ -58,14 +58,14 @@ describe('insulin log', () => {
   it('exports as CSV and in the full export', async () => {
     const csv = await call(exportAll, 'GET', '/x?format=csv&kind=insulin', { cookie: ida.cookie })
     expect(csv.status).toBe(200)
-    const lines = String(csv.json).replace(/^ï»¿/, '').trim().split('\r\n')
+    const lines = String(csv.json).replace(/^�¿/, '').trim().split('\r\n')
     expect(lines[0]).toBe('date,taken_at,units,kind,insulin,glucose_mg_dl,note')
     expect(lines).toHaveLength(4)
-    expect(lines[1]).toBe('2026-11-02,2026-11-02T07:30:00.000Z,6.25,bolus,Humalog,142,FrÃ¼hstÃ¼ck')
+    expect(lines[1]).toBe('2026-11-02,2026-11-02T07:30:00.000Z,6.25,bolus,Humalog,142,Frühstück')
     const full = await call(exportAll, 'GET', '/x', { cookie: ida.cookie })
     expect(full.json.insulinDoses ?? full.json.data?.insulinDoses).toHaveLength(3)
     const other = await call(exportAll, 'GET', '/x?format=csv&kind=insulin', { cookie: olu.cookie })
-    expect(String(other.json).replace(/^ï»¿/, '').trim().split('\r\n')).toHaveLength(1)
+    expect(String(other.json).replace(/^�¿/, '').trim().split('\r\n')).toHaveLength(1)
   })
   it('deletes a dose', async () => {
     const [d] = (await call(list, 'GET', range, { cookie: ida.cookie })).json.items

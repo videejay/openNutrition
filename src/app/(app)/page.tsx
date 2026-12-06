@@ -32,6 +32,7 @@ import type { Day, Entry, Food, StackItem, Targets, Totals } from '@/lib/client/
 import type { MessageKey } from '@/i18n'
 import type { NutrientCode } from '@/lib/nutrients/registry'
 import { syncDayToHealth } from '@/lib/client/appleHealth'
+import { syncHealthExtras } from '@/lib/client/healthSync'
 import { proteinFeedings, sessionKcal, usualStartMinutes } from '@/lib/training'
 import { todayHidden, todayVisible, type TodayCard } from '@/lib/todayLayout'
 
@@ -89,6 +90,11 @@ export default function TodayPage() {
   useEffect(() => {
     if (prev.data) void syncDayToHealth(prev.data)
   }, [prev.data])
+  // weigh-ins and insulin with Health, when their switches are on (a few minutes apart at most)
+  const insulinLog = !!user.settings.insulin?.enabled
+  useEffect(() => {
+    void syncHealthExtras({ insulinLog })
+  }, [insulinLog])
   const lastDay = addDays(today, PLAN_DAYS)
   useApi<Day>(date < lastDay ? `/api/v1/diary/${addDays(date, 1)}` : null)
   const card = useRef<HTMLDivElement>(null)

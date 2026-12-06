@@ -1,5 +1,5 @@
 // Charts and reports: day rows over a range, weigh-ins, body measurements, nutrient sources.
-import { and, asc, desc, eq, gte, isNull, lte, min, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, lte, min, sql, type SQL } from 'drizzle-orm'
 import type { RepoCtx } from '.'
 
 type Tables = typeof import('@/db/schema')
@@ -78,6 +78,16 @@ export function analyticsRepo({ db, dialect, t }: RepoCtx) {
     async putWeight(userId: string, date: string, weightKg: number, note: string | null) {
       const [r] = await dialect.upsertReturning(db, bw, { userId, date, weightKg, note }, { target: [bw.userId, bw.date], set: { weightKg, note, source: 'manual' } })
       return r
+    },
+    /** The weigh-ins of these days, with where each came from. */
+    weightsOn: (userId: string, dates: string[]) =>
+      dates.length
+        ? db.select({ id: bw.id, date: bw.date, weightKg: bw.weightKg, source: bw.source }).from(bw).where(and(eq(bw.userId, userId), inArray(bw.date, dates)))
+        : Promise.resolve([]),
+    /** false when the day has a weigh-in already */
+    addHealthWeight: (userId: string, date: string, weightKg: number) => dialect.claim(db, bw, { userId, date, weightKg, source: 'health' }),
+    async setWeightKg(id: string, weightKg: number) {
+      await db.update(bw).set({ weightKg }).where(eq(bw.id, id))
     },
     async removeWeight(userId: string, id: string): Promise<boolean> {
       return (await dialect.deleteReturning(db, bw, and(eq(bw.id, id), eq(bw.userId, userId)))).length > 0

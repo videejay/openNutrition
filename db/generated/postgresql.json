@@ -813,6 +813,20 @@
         "CREATE INDEX insulin_doses_user_date_idx ON insulin_doses(user_id, date)",
         "ALTER TABLE insulin_doses ADD CONSTRAINT insulin_doses_user_id_users_id_fk FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE"
       ]
+    },
+    {
+      "id": "0004-insulin-health",
+      "author": "opennutrition",
+      "filename": "db/changelog/0004-insulin-health.yaml",
+      "md5sum": "9:0672d9421ae0e55a558b280e5752ab7b",
+      "description": "addColumn tableName=insulin_doses; createIndex indexName=insulin_doses_user_external_uq, tableName=insulin_doses",
+      "comments": "",
+      "baseline": false,
+      "statements": [
+        "ALTER TABLE insulin_doses ADD source TEXT DEFAULT 'manual' NOT NULL",
+        "ALTER TABLE insulin_doses ADD external_id TEXT",
+        "CREATE UNIQUE INDEX insulin_doses_user_external_uq ON insulin_doses(user_id, external_id)"
+      ]
     }
   ]
 }

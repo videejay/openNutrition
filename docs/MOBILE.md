@@ -29,12 +29,15 @@ You can switch later in Settings.
 | The Google Play beta: join [the tester group](https://groups.google.com/g/opengym-testers), then [become a tester](https://play.google.com/apps/testing/ch.duartesantos.opennutrition) | Through Google Play. |
 
 Health Connect: switch it on in Settings and each day's energy, macros and water are written to Health
-Connect. Nothing is read back.
+Connect. Two more switches below it: weigh-ins read into the weight history, and (with the insulin log
+on) the blood glucose noted with a dose written. Health Connect has no record type for insulin doses.
 
 ## iPhone
 
 The beta runs through Apple's TestFlight app; the invite link is [https://testflight.apple.com/join/M3fKS4Z7](https://testflight.apple.com/join/M3fKS4Z7).
-The current beta connects to your own server. Apple Health works like Health Connect: written, never read.
+The current beta connects to your own server. Apple Health works like Health Connect, and with the
+insulin log on it also takes the doses (insulin delivery, basal or bolus) and reads in the ones a pump or
+pen app saved there.
 
 ## Any other device
 
@@ -48,7 +51,7 @@ Screen; Chrome: Install app). Offline it shows what it loaded last and queues wh
 `mobile/` is the iPhone app (Capacitor 8), in beta on TestFlight, made the way openGym's is. On the first start it asks for your server's address (checked against `/api/v1/health`), then opens
 your server in the app; offline it shows its own "server not answering" screen. Inside the app you get a
 **native barcode scanner**, **Apple Health** (the day's energy, macros and water written as dietary
-samples, behind a switch, nothing read), **supplement reminders as local notifications** and haptics; the same
+samples, behind a switch; weigh-ins and insulin each behind a switch of their own, src/lib/client/healthSync.ts), **supplement reminders as local notifications** and haptics; the same
 pages in a browser are unchanged. Passkeys are not available in the app (a web view only allows them for the
 app's own domains), so it signs in with your password, or with a one-time code: on a signed-in device open
 Settings, Account, Sign in on another device, then tap "Sign in with a code" in the app.

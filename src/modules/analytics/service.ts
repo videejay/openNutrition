@@ -230,6 +230,32 @@ export async function upsertWeight(db: Db, userId: string, input: z.infer<typeof
   return repos(db).analytics.putWeight(userId, input.date, input.weightKg, input.note ?? null)
 }
 
+/** Weigh-ins read from Apple Health / Health Connect on the phone: one per day (the latest there). */
+export const healthWeightsSchema = z.object({ items: z.array(z.object({ date: z.iso.date(), weightKg: z.number().min(20).max(400) })).max(2000) })
+
+/**
+ * The same rules as openGym's weights: a day without a weigh-in gets the one from Health, a day that
+ * already came from Health follows it, a weight entered here (or from openGym) is never replaced.
+ */
+export async function addHealthWeights(db: Db, userId: string, input: z.infer<typeof healthWeightsSchema>): Promise<{ added: number; updated: number }> {
+  const byDate = new Map(input.items.map((i) => [i.date, Math.round(i.weightKg * 100) / 100]))
+  if (!byDate.size) return { added: 0, updated: 0 }
+  const r = repos(db).analytics
+  const cur = new Map((await r.weightsOn(userId, [...byDate.keys()])).map((w) => [w.date, w]))
+  let added = 0
+  let updated = 0
+  for (const [date, kg] of byDate) {
+    const w = cur.get(date)
+    if (!w) {
+      if (await r.addHealthWeight(userId, date, kg)) added++
+    } else if (w.source === 'health' && Math.abs(w.weightKg - kg) > 0.001) {
+      await r.setWeightKg(w.id, kg)
+      updated++
+    }
+  }
+  return { added, updated }
+}
+
 export async function listWeights(db: Db, userId: string, from: string, to: string) {
   return repos(db).analytics.weightsBetween(userId, from, to)
 }
