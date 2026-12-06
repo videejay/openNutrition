@@ -46,7 +46,8 @@ describe('history', () => {
     expect(days[1].targets).toEqual({ energy: 2400, protein: 160 })
     expect(days[2].incomplete).toBe(true)
     expect(days[2].partial).toContain('energy')
-    expect(r.json.consistency).toMatchObject({ days: 5, loggedDays: 3, currentStreak: 1, incompleteDays: 1 })
+    // 10-04 lies before alice's first diary day, so it is not a day she missed
+    expect(r.json.consistency).toMatchObject({ days: 4, loggedDays: 3, currentStreak: 1, incompleteDays: 1 })
   })
   it('does not reset the streak while the last day of the range is still empty', async () => {
     const r = await call(historyRoute, 'GET', '/api/v1/analytics/history?from=2026-10-04&to=2026-10-09', { cookie: alice.cookie })
@@ -68,6 +69,16 @@ describe('history', () => {
     expect(r.json.days).toHaveLength(5)
     const empty = await call(historyRoute, 'GET', '/api/v1/analytics/history?from=all&to=2026-10-09', { cookie: (await signUp('dora')).cookie })
     expect(empty.json.from).toBe('2026-10-09')
+  })
+  it('counts logged days from the first diary day, even when an older weigh-in starts the range', async () => {
+    const carl = await signUp('carl')
+    await call(addWeight, 'POST', '/x', { cookie: carl.cookie, body: { date: '2026-01-01', weightKg: 80 } })
+    await quick(carl.cookie, '2026-10-07', { energy: 2000 })
+    await quick(carl.cookie, '2026-10-08', { energy: 2000 })
+    const r = await call(historyRoute, 'GET', '/api/v1/analytics/history?from=all&to=2026-10-09', { cookie: carl.cookie })
+    expect(r.json.from).toBe('2026-01-01')
+    expect(r.json.bodyWeights).toHaveLength(1)
+    expect(r.json.consistency).toMatchObject({ days: 3, loggedDays: 2, currentStreak: 2 })
     expect((await call(historyRoute, 'GET', '/api/v1/analytics/history?from=all&to=nope', { cookie: alice.cookie })).status).toBe(400)
   })
   it('averages over logged days only and labels them', async () => {
