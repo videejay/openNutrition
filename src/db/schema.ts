@@ -432,7 +432,7 @@ export const userImports = pgTable('user_imports', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   app: text('app').notNull(),
   fileNames: jsonb('file_names').$type<string[]>().notNull().default([]),
-  stats: jsonb('stats').$type<{ entries: number; weights: number; days: number; skipped: number; duplicates: number; from: string | null; to: string | null }>().notNull(),
+  stats: jsonb('stats').$type<{ entries: number; weights: number; days: number; skipped: number; duplicates: number; from: string | null; to: string | null; /** own foods and recipes it added (absent on older imports) */ foods?: number; /** the goal weight it set, when there was none */ goalKg?: number | null }>().notNull(),
   createdAt: createdAt(),
   undoneAt: ts('undone_at'),
 })

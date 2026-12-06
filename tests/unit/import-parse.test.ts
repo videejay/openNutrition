@@ -89,3 +89,67 @@ describe('impossible dates', () => {
     expect(parseDate('29.02.2028', false)).toBe('2028-02-29')
   })
 })
+
+// Lifesum's data export, made up (no real person's data): its own column names, nutrients for the
+// logged amount, and sodium, potassium and cholesterol in grams.
+const LS_FOOD = `date,meal_type,title,brand,serving_name,amount,amount_in_grams,calories,carbs,carbs_fiber,carbs_sugar,cholesterol,fat,fat_saturated,fat_unsaturated,potassium,protein,sodium
+2026-03-02,breakfast,Porridge mit Apfel,,meal serving,1,,350.5,52.25,7.1,14.6,0,9.39999999999999,1.8,6.1,0.4125,11.8,0.0025
+2026-03-02,lunch,Linsensuppe,Testmarke,Serving,2,500,410,58,16,6,0.012,8,1.1,5.9,1.2,24,1.3
+2026-03-02,snack,Nuss-Mix,,meal serving,1,,190,6,2,1,,16,2,12,,6,
+2026-03-03,dinner,,,meal serving,1,,500,50,5,5,0,20,5,10,0.5,30,1
+2026-13-03,dinner,Kaputtes Datum,,meal serving,1,,300,30,3,3,0,10,3,6,0.3,20,0.5
+`
+const LS_WEIGH = `date,weight_kg,height_cm,goal_weight_kg
+2026-03-01,80.5,175,72
+2026-03-01,80.5,175,72
+2026-03-08,79.9,175,71.5
+`
+const LS_CUSTOM = `foodid,title,brand,calories,fat,protein,carbs,categoryid,verified,created,lastupdated
+101,Haferflocken,,370,7,13,59,4,1,2013-01-01 10:00:00,2024-01-01 10:00:00
+102,Testbrot,Bäckerei Beispiel,17300,70,600,3480,7,0,2026-01-01 10:00:00,2026-01-01 10:00:00
+103,Unsinn,,50000,1,1,1,7,0,2026-01-01 10:00:00,2026-01-01 10:00:00
+104,,,100,1,1,1,7,0,2026-01-01 10:00:00,2026-01-01 10:00:00
+`
+const LS_RECIPES = `title,description,servings,created,calories,carbs,carbs_fiber,carbs_sugar,cholesterol,fat,fat_saturated,fat_unsaturated,potassium,protein,sodium,ingredient_title,ingredient_brand,ingredient_serving_name,ingredient_amount
+Gemüse-Curry,,4,2026-02-01 10:00:00 +0000 UTC,480.5,40,9,12,0,22,9,11,0.9,25,0.7,Gemüse-Curry,,serving,0.25
+Gemüse-Curry,,4,2026-02-01 10:00:00 +0000 UTC,480.5,40,9,12,0,22,9,11,0.9,25,0.7,Reis,,g,200
+`
+
+describe('Lifesum', () => {
+  it('reads the diary with its own column names and turns grams of sodium into milligrams', () => {
+    const p = readExport(LS_FOOD, 'food.csv')!
+    expect(p).toMatchObject({ app: 'lifesum', kind: 'food', skipped: 2 })
+    expect(p.foods).toHaveLength(3)
+    expect(p.foods[0]).toMatchObject({ date: '2026-03-02', meal: 'breakfast', name: 'Porridge mit Apfel', amount: null })
+    expect(p.foods[0].nutrients).toEqual({ energy: 350.5, carbohydrate: 52.25, fibre: 7.1, sugars: 14.6, cholesterol: 0, fat: 9.4, saturated_fat: 1.8, potassium: 412.5, protein: 11.8, sodium: 2.5 })
+    // brand in the name, a real portion kept; empty cells are unknown, never zero
+    expect(p.foods[1]).toMatchObject({ name: 'Linsensuppe (Testmarke)', amount: '2 Serving, 500 g', nutrients: { sodium: 1300, potassium: 1200, cholesterol: 12 } })
+    expect(p.foods[2].nutrients).not.toHaveProperty('sodium')
+    expect(p.columns).toContain('fibre')
+  })
+
+  it('reads weigh-ins and keeps the latest goal weight', () => {
+    const p = readExport(LS_WEIGH, 'weighins.csv')!
+    expect(p).toMatchObject({ app: 'lifesum', kind: 'weight', goalKg: 71.5 })
+    expect(p.weights.map((w) => w.kg)).toEqual([80.5, 80.5, 79.9])
+  })
+
+  it('reads own foods per 100 g, fixing the ones stored a hundred times too large', () => {
+    const p = readExport(LS_CUSTOM, 'custom_foods.csv')!
+    expect(p).toMatchObject({ app: 'lifesum', kind: 'foods', skipped: 2 })
+    expect(p.ownFoods).toEqual([
+      { name: 'Haferflocken', brand: null, basisUnit: 'g', nutrients: { energy: 370, fat: 7, protein: 13, carbohydrate: 59 } },
+      { name: 'Testbrot', brand: 'Bäckerei Beispiel', basisUnit: 'g', nutrients: { energy: 173, fat: 0.7, protein: 6, carbohydrate: 34.8 } },
+    ])
+  })
+
+  it('reads recipes once each, per portion', () => {
+    const p = readExport(LS_RECIPES, 'recipes.csv')!
+    expect(p.ownFoods).toEqual([{ name: 'Gemüse-Curry', brand: null, basisUnit: 'serving', nutrients: { energy: 480.5, carbohydrate: 40, fibre: 9, sugars: 12, cholesterol: 0, fat: 22, saturated_fat: 9, potassium: 900, protein: 25, sodium: 700 } }])
+  })
+
+  it('leaves the files it has no place for out', () => {
+    expect(readExport('date,title,duration_min,calories_burned,source\n2026-03-02,Swimming,40,400,healthkit', 'exercise.csv')).toBeNull()
+    expect(readExport('commentid,userid,date,comment\n1,2,2026-03-02,hello', 'notes.csv')).toBeNull()
+  })
+})
