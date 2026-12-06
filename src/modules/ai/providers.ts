@@ -336,8 +336,10 @@ export function claudeCode(c: AiConfig): VisionProvider {
       const r = await checkClaudeCode(c.claudeCodeToken, signal)
       return 'error' in r ? r.error : null
     },
-    async ping(signal) {
-      return (await this.diagnose!(signal)) === null
+    async ping() {
+      // starting Claude Code takes several seconds: it does not get the short budget of the other
+      // providers, or the status would say "not reachable" while it is fine
+      return (await this.diagnose!(AbortSignal.timeout(60_000))) === null
     },
   }
 }
