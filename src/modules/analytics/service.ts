@@ -132,7 +132,12 @@ export async function history(db: Db, user: User, from: string, to: string) {
   }
 
   const logged = days.filter((d) => d.logged)
-  const { current: streak, longest: longestStreak } = streaks(await repos(db).analytics.loggedDates(user.id, to), to)
+  const loggedDates = await repos(db).analytics.loggedDates(user.id, to)
+  const { current: streak, longest: longestStreak } = streaks(loggedDates, to)
+  // "logged x of y days" counts from the first diary day: a range that reaches back to an old
+  // weigh-in ("all") would otherwise count years before the diary began as days missed
+  const firstLogged = loggedDates.at(-1)
+  const counted = firstLogged ? days.filter((d) => d.date >= firstLogged).length : days.length
   const weights = (await repos(db).analytics.weightsBetween(user.id, from, to)).map((w) => ({ date: w.date, weightKg: w.weightKg, source: w.source }))
 
   return {
@@ -142,9 +147,9 @@ export async function history(db: Db, user: User, from: string, to: string) {
     weeks: averages(days, (d) => isoWeek(d.date)),
     months: averages(days, (d) => d.date.slice(0, 7)),
     consistency: {
-      days: days.length,
+      days: counted,
       loggedDays: logged.length,
-      share: days.length ? logged.length / days.length : 0,
+      share: counted ? logged.length / counted : 0,
       averageMealsPerLoggedDay: logged.length ? logged.reduce((a, d) => a + d.meals, 0) / logged.length : 0,
       currentStreak: streak,
       longestStreak,
