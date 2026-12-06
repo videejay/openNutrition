@@ -136,9 +136,13 @@ const clock = (iso: string) => {
  */
 export function takenAtOf(day: string, time: string, dayStartHour = 0) {
   const date = Number(time.slice(0, 2)) < dayStartHour ? addDays(day, 1) : day
-  const off = -new Date(`${date}T${time}:00`).getTimezoneOffset()
+  // wall clock and offset come from one normalized Date: a time that does not exist on that day
+  // (the clock jumps forward) is moved to the time the phone really uses, with its own offset
+  const at = new Date(`${date}T${time}:00`)
+  const wall = `${localISO(at)}T${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}:00`
+  const off = -at.getTimezoneOffset()
   const abs = Math.abs(off)
-  return `${date}T${time}:00${off < 0 ? '-' : '+'}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`
+  return `${wall}${off < 0 ? '-' : '+'}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`
 }
 const GLUCOSE = { min: 10, max: 1000 }
 
@@ -294,7 +298,7 @@ export function InsulinHistory() {
       {on && (
         <button className="btn tinted mb-3" onClick={() => setSheet({ dose: null })}><Icon name="plus" /> {t('insulin.log')}</button>
       )}
-      {Array.from({ length: pages }, (_, i) => (
+      {on && Array.from({ length: pages }, (_, i) => (
         <HistoryPage
           key={i}
           from={addDays(today, -((i + 1) * PAGE_DAYS - 1))}

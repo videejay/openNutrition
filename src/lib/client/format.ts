@@ -90,11 +90,17 @@ export function setDayStart(hour: number | undefined) {
   dayStartHour = hour && hour > 0 && hour <= 6 ? Math.floor(hour) : 0
 }
 
-/** The date of `d` as written on the wall. Without `d` it is the person's "today", which respects their day start. */
-export function localISO(d: Date = new Date(Date.now() - dayStartHour * 3_600_000)): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
+/**
+ * The date of `d` as written on the wall. Without `d` it is the person's "today", which respects their
+ * day start: before that hour on the clock it is the day before. Worked out from the wall clock, not by
+ * taking hours off the instant, so a clock change in the night does not shift the day.
+ */
+export function localISO(d?: Date): string {
+  const now = d ?? new Date()
+  const wall = d === undefined && now.getHours() < dayStartHour ? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1) : now
+  const y = wall.getFullYear()
+  const m = String(wall.getMonth() + 1).padStart(2, '0')
+  const day = String(wall.getDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
 }
 
