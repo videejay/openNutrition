@@ -33,7 +33,7 @@ On any other device the web app installs to the home screen from the browser. [H
 
 ### Which languages does it speak?
 
-Six: English, German, French, Italian, Spanish and Portuguese. Food search works in all of them, and the Swiss foods come with German, French, Italian and English names.
+Seven: English, German, French, Italian, Spanish, Portuguese and Vietnamese. Food search works in all of them (Vietnamese for common food words; tone marks are optional), and the Swiss foods come with German, French, Italian and English names.
 
 ### Is this the same as opennutrition.app?
 
@@ -60,7 +60,7 @@ Its ideas are welcome, and it stays a good choice if you want a simple app that 
 
 ### Can I bring my history from another app?
 
-Yes. Food and weight exports from MyFitnessPal, Cronometer and Lose It! are supported, and so is a plain CSV. You get a preview first, and one tap undoes the whole import if it was not what you wanted.
+Yes. Food and weight exports from MyFitnessPal, Cronometer, Lose It! and FatSecret (its Detailed report, in any app language) are supported, and so is a plain CSV. You get a preview first, and one tap undoes the whole import if it was not what you wanted.
 
 
 ## Food data and AI

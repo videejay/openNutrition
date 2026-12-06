@@ -71,15 +71,25 @@ const UNITS: [RegExp, string, number][] = [
   [/^(oz|ounces?)$/i, 'oz', 1],
   [/^(lbs?|pounds?)$/i, 'lb', 1],
 ]
+// Vietnamese: units are often two words ("thìa canh") and a count takes a classifier ("2 quả trứng",
+// "1 tô phở"). The classifier is not part of the food's name, so it is dropped and the count stays a count.
+const VI_UNITS: [RegExp, string][] = [
+  [/^(?:thìa|muỗng)\s+(?:canh|to)\s+/i, 'tbsp'],
+  [/^(?:thìa|muỗng)\s+(?:cà\s+phê|nhỏ|cafe)\s+/i, 'tsp'],
+  [/^(?:cốc|ly)\s+/i, 'cup'],
+]
+// Only after a count, and not where the word starts a food's own name ("trái cây" fruit, "củ cải" radish,
+// "củ sen" lotus root): "2 kg trái cây" keeps "trái cây", "2 quả trứng" becomes "trứng".
+const VI_CLASSIFIER = /^(?:quả|trái(?!\s+cây)|cái|con|miếng|lát|củ(?!\s+(?:cải|sen|đậu|kiệu|hành|dền|năng|từ))|hộp|gói|lon|chai|tô|bát|chén|đĩa|suất|phần|cuốn|ổ|viên|bịch|nắm|khúc)\s+/i
 const NOISE = /\b(to taste|nach belieben|optional|for serving|zum servieren|finely|fein|chopped|gehackt|diced|gewürfelt|sliced|geschnitten|minced|fresh|frisch|large|gross|small|klein|medium|mittel|about|etwa|ca\.?|of)\b/gi
 
 export function parseIngredientLine(line: string): ParsedLine {
   let s = line.replace(/\([^)]*\)/g, ' ').replace(/,(\s.*)?$/, '').trim() // "0,5 kg" keeps its decimal comma
   for (const [k, v] of Object.entries(FRACTIONS)) s = s.replace(new RegExp(`(\\d)\\s*${k}`), (_m, d) => String(Number(d) + v)).replace(k, String(v))
   // "a banana", "two eggs", "zwei Eier": number words count too
-  const words = /^(a|an|one|ein|eine|einen|two|zwei|three|drei|four|vier|five|fünf|half|halbe?n?|un|une|deux|trois|uno|una|due|tre|dos|tres|três|um|uma|dois|duas|mezzo|mezza|medio|media|meio|meia|demi|demie)\s+/i.exec(s)
+  const words = /^(a|an|one|ein|eine|einen|two|zwei|three|drei|four|vier|five|fünf|half|halbe?n?|un|une|deux|trois|uno|una|due|tre|dos|tres|três|um|uma|dois|duas|mezzo|mezza|medio|media|meio|meia|demi|demie|một|hai|nửa)\s+/i.exec(s)
   if (words) {
-    const n: Record<string, number> = { a: 1, an: 1, one: 1, ein: 1, eine: 1, einen: 1, two: 2, zwei: 2, three: 3, drei: 3, four: 4, vier: 4, five: 5, fünf: 5, half: 0.5, halb: 0.5, halbe: 0.5, halben: 0.5, un: 1, une: 1, deux: 2, trois: 3, uno: 1, una: 1, due: 2, tre: 3, dos: 2, tres: 3, três: 3, um: 1, uma: 1, dois: 2, duas: 2, mezzo: 0.5, mezza: 0.5, medio: 0.5, media: 0.5, meio: 0.5, meia: 0.5, demi: 0.5, demie: 0.5 }
+    const n: Record<string, number> = { a: 1, an: 1, one: 1, ein: 1, eine: 1, einen: 1, two: 2, zwei: 2, three: 3, drei: 3, four: 4, vier: 4, five: 5, fünf: 5, half: 0.5, halb: 0.5, halbe: 0.5, halben: 0.5, un: 1, une: 1, deux: 2, trois: 3, uno: 1, una: 1, due: 2, tre: 3, dos: 2, tres: 3, três: 3, um: 1, uma: 1, dois: 2, duas: 2, mezzo: 0.5, mezza: 0.5, medio: 0.5, media: 0.5, meio: 0.5, meia: 0.5, demi: 0.5, demie: 0.5, một: 1, hai: 2, nửa: 0.5 }
     s = `${n[words[1].toLowerCase()] ?? 1} ${s.slice(words[0].length)}`
   }
   let amount: number | null = null
@@ -93,9 +103,15 @@ export function parseIngredientLine(line: string): ParsedLine {
     s = s.slice(m[0].length).trim()
   }
   let unit: string | null = null
+  const vi = amount !== null ? VI_UNITS.find(([re]) => re.test(s)) : undefined
+  if (vi) {
+    unit = vi[1]
+    s = s.replace(vi[0], '')
+  }
+  if (amount !== null) s = s.replace(VI_CLASSIFIER, '')
   const glued = /^(\d+)?([a-zA-ZäöüÄÖÜ]+)\.?\s+(.*)$/.exec(s)
   const word = glued ? glued[2] : ''
-  const hit = UNITS.find(([re]) => re.test(word))
+  const hit = unit ? undefined : UNITS.find(([re]) => re.test(word))
   if (hit && amount !== null) {
     unit = hit[1]
     amount *= hit[2]

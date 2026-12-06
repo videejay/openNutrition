@@ -79,7 +79,8 @@ export default function NutrientsPage() {
                     )}
                   </span>
                   <span className="lrow-v num">
-                    {amount(i.avg, i.unit)}
+                    {/* no food stated it: unknown, not zero (a "0 µg" read like you ate none) */}
+                    {g.s === 'unknown' && i.coverage === 0 && i.avgSupp <= 0 ? <span className="dim">–</span> : amount(i.avg, i.unit)}
                     <span className="block small dim">{g.s === 'unknown' ? '' : `${i.pct} %`}</span>
                   </span>
                 </button>

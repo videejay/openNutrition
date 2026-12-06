@@ -61,7 +61,7 @@ app, and the two can link up so the weekly check-in knows whether this cut is co
 | Adaptive expenditure + weekly check-in | no | no | yes (paid) | **yes** |
 | Vitamins and minerals report | partial | yes | yes (paid) | **yes, and says when data is missing** |
 | AI meal photo | paid, cloud | paid, cloud | paid, cloud | **on your own server (Ollama)** |
-| Import from other apps | | | | **MyFitnessPal, Cronometer, Lose It!, any CSV, with undo** |
+| Import from other apps | | | | **MyFitnessPal, Cronometer, Lose It!, FatSecret, any CSV, with undo** |
 | Plan a day from your own meals | paid (Premium+) | no | no | **yes, scaled to your target** |
 | "Where do I get more iron?" | no | paid (Gold) | no | **yes, your foods first** |
 | Body measurements + tape body fat | yes | yes | yes | **yes, with waist-to-height** |
@@ -122,7 +122,7 @@ read) and the two apps start talking about the same person:
   it uses the same search as typing, so it is instant. Rice and pasta on a plate count as cooked.
 - **Search that finds the everyday food**: "salmon" is not salmonberries, "chicken breast" is not fried and
   coated, duplicates show once, and what you log often rises to the top. Works in English, German, French,
-  Italian, Spanish and Portuguese.
+  Italian, Spanish, Portuguese and Vietnamese.
 - **Barcode scanner** with the camera, local catalogue first, then Open Food Facts, with **Nutri-Score and NOVA**.
 - **Label scanner**: photograph a nutrition table and the server's own AI fills in "Add a product".
 - **AI meal photos** (optional): local Ollama or an OpenAI-compatible endpoint; you confirm everything.
@@ -158,6 +158,9 @@ read) and the two apps start talking about the same person:
 - **Meal split**: give each meal a share of the day and Today shows "520 of 600 kcal" per meal.
 - **Body measurements**: waist, hips, chest, neck, arm, thigh and body fat, with the change over time,
   waist-to-height ratio and a tape estimate of body fat (Navy method) when nothing measured it.
+- **Insulin log** (off by default, Settings → Insulin): doses with units, bolus/basal/mixed/correction,
+  product, blood glucose and a note, day totals next to the supplements and on Today, history and CSV
+  export. A record only: the app never calculates or suggests a dose.
 - **Plan ahead**: log up to a week ahead (marked as planned) and get a **shopping list** summed from those days.
 - **Fasting timer**, **weekly summary** on Sunday evening, an **evening reminder** on days with nothing
   logged, a **morning weigh-in reminder** and an **evening protein check**, all opt-in. Protein targets also shown in g per kg of body weight.
@@ -183,7 +186,7 @@ read) and the two apps start talking about the same person:
 - **Day notes**: one line about the day ("dinner out"), on Today, in the export and on the coach link.
 - **Honest numbers**: unknown stays unknown, partial totals show as "≥ x", every entry keeps a snapshot.
 - **Passkeys, like openGym**: sign up and sign in with your face or fingerprint; passwords as a fallback.
-- **Import from MyFitnessPal, Cronometer, Lose It!** (food and weight CSVs), preview first, **undo** any import.
+- **Import from MyFitnessPal, Cronometer, Lose It!, FatSecret** (food and weight CSVs; FatSecret's Detailed report in any app language), preview first, **undo** any import.
 - **Share with a coach**: a revocable read-only link with 4 weeks of totals, foods, notes, weight,
   measurements and check-ins, printable as a PDF report.
 - **openGym link**: weigh-ins, goal weight, workouts and the plan come over; openGym is only read.
@@ -196,7 +199,7 @@ read) and the two apps start talking about the same person:
   like iPhone settings, and the **edge swipe back** (home-screen app on iPhone, Android) shows the page you
   came from under your finger, then lands right where you had scrolled to. Back always returns to the spot
   you left, tabs do not pile up in history, Increase Contrast and Reduce Motion are respected.
-- PWA, system/dark/light theme with your own accent colour, **English, German, French, Italian, Spanish and Portuguese**, metric/imperial,
+- PWA, system/dark/light theme with your own accent colour, **English, German, French, Italian, Spanish, Portuguese and Vietnamese**, metric/imperial,
   kcal/kJ.
 
 

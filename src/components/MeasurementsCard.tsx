@@ -47,7 +47,20 @@ export function MeasurementsCard({ short, monthName }: { short: (d: string) => s
   const kinds = MEASURE_KINDS.filter((k) => byKind.has(k))
 
   const whtr = waistToHeight(latest('waist')?.value, profile?.heightCm)
-  const navy = latest('bodyFat') ? null : navyBodyFat(profile?.sex, profile?.heightCm, { neck: latest('neck')?.value, waist: latest('waist')?.value, hips: latest('hips')?.value })
+  // the tape estimate (#11): shown unless a measured body fat is at least as recent as the tape
+  const tapeDate = [latest('neck')?.date, latest('waist')?.date].filter(Boolean).sort().at(-1)
+  const measuredNewer = !!latest('bodyFat') && !!tapeDate && latest('bodyFat')!.date >= tapeDate
+  const navy = measuredNewer ? null : navyBodyFat(profile?.sex, profile?.heightCm, { neck: latest('neck')?.value, waist: latest('waist')?.value, hips: latest('hips')?.value })
+  // started on the tape but the estimate cannot be made yet: say what is missing
+  const navyMissing = navy !== null || measuredNewer || (!latest('neck') && !latest('waist'))
+    ? []
+    : [
+        !latest('neck') && label('neck'),
+        !latest('waist') && label('waist'),
+        profile?.sex === 'female' && !latest('hips') && label('hips'),
+        (profile?.sex !== 'male' && profile?.sex !== 'female') && t('measure.navyNeedsSex'),
+        !profile?.heightCm && t('welcome.height'),
+      ].filter((x): x is string => !!x)
 
   function startLog() {
     setDate(today)
@@ -127,6 +140,14 @@ export function MeasurementsCard({ short, monthName }: { short: (d: string) => s
                 <span className="lrow-s">{t('measure.navyHint')}</span>
               </span>
               <span className="lrow-v num">≈ {fmt.num(navy, 1)} <small className="dim">%</small></span>
+            </div>
+          )}
+          {navyMissing.length > 0 && (
+            <div className="lrow">
+              <span className="lrow-m">
+                <span className="lrow-t">{t('measure.navy')}</span>
+                <span className="lrow-s">{t('measure.navyMissing', { list: navyMissing.join(', ') })}</span>
+              </span>
             </div>
           )}
         </div>

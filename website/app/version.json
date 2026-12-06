@@ -1,18 +1,18 @@
 {
   "android": {
-    "version": "0.2.3",
-    "build": 5,
-    "url": "https://opennutrition.ch/app/openNutrition-0.2.3.apk",
-    "sha256": "a5570c929572eedcad15c8a423ade170c76a4f20ce36c4bc62e7131d3505349b",
-    "size": 34974503,
+    "version": "0.3.1",
+    "build": 9,
+    "url": "https://opennutrition.ch/app/openNutrition-0.3.1.apk",
+    "sha256": "054e12cf894468271a8b5ecefb649a83d47ecc26dd3e297bee95cf9eb0bf27c5",
+    "size": 26188077,
     "minSdk": 24,
     "notes": {
-      "en": "Fixed: the app no longer asks on every start whether to use this phone or a server.\nSearch in Settings.\nMy average meal: forgot to track dinner? Log your usual one with a tap.\nDescribe your meal and let the AI work out foods and amounts.\nSee what a year of AI photos costs before you pick a provider.\nA drink you log with a meal now counts toward your water goal.",
-      "de": "Behoben: die App fragt nicht mehr bei jedem Start, ob Handy oder Server.\nSuche in den Einstellungen.\nMein Durchschnitt: Abendessen vergessen aufzuschreiben? Trag dein übliches mit einem Tipp ein.\nBeschreib dein Essen, die KI ermittelt Lebensmittel und Mengen.\nSieh, was ein Jahr KI-Fotos kostet, bevor du einen Anbieter wählst.\nEin Getränk, das du bei einer Mahlzeit einträgst, zählt jetzt zum Wasserziel.",
-      "fr": "Corrigé : l'app ne demande plus à chaque démarrage s'il faut utiliser ce téléphone ou un serveur.\nRecherche dans les réglages.\nMa moyenne : dîner pas noté ? Enregistrez votre repas habituel d'un geste.\nDécrivez votre repas, l'IA en déduit aliments et quantités.\nVoyez ce que coûte un an de photos par IA avant de choisir un fournisseur.\nUne boisson notée avec un repas compte maintenant pour votre objectif d'eau.",
-      "it": "Corretto: l'app non chiede più a ogni avvio se usare questo telefono o un server.\nRicerca nelle impostazioni.\nLa mia media: cena non segnata? Registra quella abituale con un tocco.\nDescrivi il pasto, l'IA ricava alimenti e quantità.\nGuarda quanto costa un anno di foto con l'IA prima di scegliere un fornitore.\nUna bevanda registrata con un pasto ora conta per l'obiettivo d'acqua.",
-      "es": "Corregido: la app ya no pregunta en cada inicio si usar este teléfono o un servidor.\nBúsqueda en los ajustes.\nMi media: ¿cena sin apuntar? Registra la habitual con un toque.\nDescribe tu comida y la IA saca alimentos y cantidades.\nMira lo que cuesta un año de fotos con IA antes de elegir proveedor.\nUna bebida apuntada con una comida ya cuenta para tu objetivo de agua.",
-      "pt": "Corrigido: a app já não pergunta em cada arranque se é para usar este telefone ou um servidor.\nPesquisa nas definições.\nA minha média: jantar por registar? Regista o habitual com um toque.\nDescreve a refeição e a IA descobre alimentos e quantidades.\nVê quanto custa um ano de fotos com IA antes de escolheres um fornecedor.\nUma bebida registada com uma refeição já conta para o objetivo de água."
+      "en": "Saving works on a home server over plain http.\nEdit and delete your own products and supplements.\nSign in on another device with a one-time code.\nProducts per serving, recipe ingredients by barcode, eggs start at one piece.\nImports from FatSecret and Lifesum, and Vietnamese.",
+      "de": "Speichern klappt auf dem Heimserver auch über http.\nEigene Produkte und Supplements bearbeiten und löschen.\nAuf einem anderen Gerät mit Einmalcode anmelden.\nProdukte pro Portion, Rezept-Zutaten per Barcode, Eier starten bei einem Stück.\nImport aus FatSecret und Lifesum, dazu Vietnamesisch.",
+      "fr": "L'enregistrement fonctionne sur un serveur maison en http.\nModifie et supprime tes propres produits et compléments.\nConnecte-toi sur un autre appareil avec un code à usage unique.\nProduits par portion, ingrédients de recette par code-barres, les œufs démarrent à une pièce.\nImports depuis FatSecret et Lifesum, et le vietnamien.",
+      "it": "Il salvataggio funziona su un server di casa anche in http.\nModifica ed elimina i tuoi prodotti e integratori.\nAccedi su un altro dispositivo con un codice monouso.\nProdotti per porzione, ingredienti delle ricette con il codice a barre, le uova partono da un pezzo.\nImport da FatSecret e Lifesum, e il vietnamita.",
+      "es": "Guardar funciona en un servidor de casa por http.\nEdita y borra tus propios productos y suplementos.\nInicia sesión en otro dispositivo con un código de un solo uso.\nProductos por ración, ingredientes de recetas por código de barras, los huevos empiezan en una pieza.\nImportación desde FatSecret y Lifesum, y vietnamita.",
+      "pt": "Guardar funciona num servidor em casa por http.\nEdita e apaga os teus próprios produtos e suplementos.\nInicia sessão noutro dispositivo com um código de uso único.\nProdutos por porção, ingredientes de receitas por código de barras, os ovos começam numa unidade.\nImportação do FatSecret e do Lifesum, e vietnamita."
     }
   }
 }

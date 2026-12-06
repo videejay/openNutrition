@@ -4,7 +4,10 @@
 // added in a later version turns up at its default place for people who saved an order before it.
 
 /** every block of Today that can be moved, in the default order */
-export const TODAY_CARDS = ['week', 'overview', 'fits', 'drinks', 'fasting', 'meals', 'supplements', 'note'] as const
+export const TODAY_CARDS = ['week', 'overview', 'fits', 'drinks', 'fasting', 'meals', 'supplements', 'insulin', 'note'] as const
+/** cards that exist only while their feature is switched on (fasting timer, insulin log) */
+export const optionalCardOn = (id: TodayCard, s: { fasting?: { enabled: boolean }; insulin?: { enabled: boolean } }) =>
+  id === 'fasting' ? !!s.fasting?.enabled : id === 'insulin' ? !!s.insulin?.enabled : true
 export type TodayCard = (typeof TODAY_CARDS)[number]
 /** cards that can be moved but never switched off: without them Today is not Today */
 export const TODAY_ALWAYS: readonly TodayCard[] = ['overview', 'meals']

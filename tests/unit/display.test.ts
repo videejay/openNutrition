@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { BOOT_SCRIPT, SYSTEM_MAX, SYSTEM_MIN, TEXT_ORDER, TEXT_SIZES, _resetDisplay, applyDisplay, clampSystemScale, parseDisplay, reducedMotion, textScaleFor } from '@/lib/client/display'
+import { BOOT_SCRIPT, SYSTEM_MAX, SYSTEM_MIN, TEXT_ORDER, TEXT_SIZES, _resetDisplay, applyDisplay, clampSystemScale, parseDisplay, reducedMotion, stopIosFocusZoom, systemTextScale, textScaleFor } from '@/lib/client/display'
 
 afterEach(() => _resetDisplay())
 
@@ -12,9 +12,12 @@ function fakeWindow(opts: { reduce?: boolean; applePx?: number } = {}) {
   const style = new Map<string, string>()
   const classes = new Set<string>()
   const attrs = new Map<string, string>()
+  let font = ''
   const el = {
     style: {
-      font: '',
+      // like a real style: writing the `font` shorthand resets the font-size longhand too
+      get font() { return font },
+      set font(v: string) { font = v; style.delete('font-size') },
       get fontSize() { return style.get('font-size') ?? '' },
       set fontSize(v: string) { style.set('font-size', v) },
       setProperty: (k: string, v: unknown) => void style.set(k, String(v)),
@@ -22,11 +25,12 @@ function fakeWindow(opts: { reduce?: boolean; applePx?: number } = {}) {
     },
     classList: { toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)), add: (c: string) => classes.add(c) },
     setAttribute: (k: string, v: string) => void attrs.set(k, v),
+    appendChild: (c: unknown) => c,
   }
   const win = {
-    document: { documentElement: el },
+    document: { documentElement: el, createElement: () => ({ style: {} as Record<string, string>, remove() {} }) },
     matchMedia: (q: string) => ({ media: q, matches: /reduce/.test(q) ? !!opts.reduce : false, addEventListener() {} }),
-    getComputedStyle: () => ({ fontSize: `${el.style.font === '-apple-system-body' ? opts.applePx : 16}px` }),
+    getComputedStyle: (e: { style: { font?: string } }) => ({ fontSize: `${e.style.font === '-apple-system-body' ? opts.applePx : 16}px` }),
     CSS: { supports: (p: string, v: string) => opts.applePx !== undefined && p === 'font' && v === '-apple-system-body' },
   }
   return { win: win as unknown as Window, style, classes, attrs, el }
@@ -63,6 +67,13 @@ describe('display preferences', () => {
     expect(style.get('--text-k')).toBe('1.12')
   })
 
+  it('reading the phone size leaves a picked size in place (#17)', () => {
+    const f = fakeWindow({ applePx: 20 })
+    applyDisplay({ text: 'larger', motion: 'system' }, { win: f.win })
+    expect(systemTextScale(f.win)).toBe(1.18)
+    expect(f.style.get('font-size')).toBe('125%')
+  })
+
   it('leaves the root alone at the default size where no phone setting is known', () => {
     const { win, style } = fakeWindow()
     applyDisplay({ text: 'largest', motion: 'system' }, { win })
@@ -93,6 +104,26 @@ describe('display preferences', () => {
     const css = readFileSync(new URL('../../src/app/globals.css', import.meta.url), 'utf8')
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \* \{ animation: none !important; transition: none !important; \} \}/)
     expect(css).toMatch(/\.reduce-motion \*[^{]*\{ animation: none !important; transition: none !important;/)
+  })
+})
+
+describe('iOS focus zoom (#9)', () => {
+  const page = (apple: boolean, content = 'width=device-width, initial-scale=1, viewport-fit=cover') => {
+    const attrs = new Map([['content', content]])
+    const meta = { getAttribute: (k: string) => attrs.get(k) ?? null, setAttribute: (k: string, v: string) => void attrs.set(k, v) }
+    const win = { document: { querySelector: () => meta }, CSS: { supports: () => apple } } as unknown as Window
+    return { win, attrs }
+  }
+  it('on iOS, the viewport stops zooming in on a small text field', () => {
+    const p = page(true)
+    expect(stopIosFocusZoom(p.win)).toBe(true)
+    expect(p.attrs.get('content')).toBe('width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1')
+    expect(stopIosFocusZoom(p.win)).toBe(false)
+  })
+  it('leaves every other platform alone (pinch-zoom on Android stays)', () => {
+    const p = page(false)
+    expect(stopIosFocusZoom(p.win)).toBe(false)
+    expect(p.attrs.get('content')).not.toContain('maximum-scale')
   })
 })
 

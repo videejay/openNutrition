@@ -7,7 +7,7 @@ const ON_REPOSITORIES = ['src/**/*.{ts,tsx}', 'scripts/**/*.{ts,mts}', 'local/**
 const DATABASE_LAYER = ['src/db/**', 'src/repos/**', 'scripts/db/**', 'local/shims/db.ts', 'local/migrations.gen.ts']
 
 const config = [
-  { ignores: ['.next/**', '.local-out/**', 'node_modules/**', 'db/**', 'coverage/**', 'playwright-report/**', 'test-results/**', 'e2e/.tmp/**', 'public/sw.js', 'mobile/node_modules/**', 'mobile/ios/**', 'mobile/www/**'] },
+  { ignores: ['.next/**', 'node_modules/**', 'db/**', 'coverage/**', 'playwright-report/**', 'test-results/**', 'e2e/.tmp/**', 'public/sw.js', 'mobile/node_modules/**', 'mobile/ios/**', 'mobile/www/**', '.local-out/**', 'mobile/android/**/build/**', 'mobile/android/app/src/main/assets/**', 'scripts/.*'] },
   ...vitals,
   ...ts,
   {
@@ -44,6 +44,14 @@ const config = [
         { selector: "CallExpression[callee.property.name=/^onConflictDo/]", message: 'Use dialect.upsert / insertOrIgnore / claim.' },
         { selector: "CallExpression[callee.property.name='onDuplicateKeyUpdate']", message: 'Use dialect.upsert.' },
       ],
+    },
+  },
+  {
+    // the page runs over plain http on a LAN too, where crypto.randomUUID does not exist (#29)
+    files: ['src/app/**/*.tsx', 'src/components/**/*.tsx', 'src/lib/client/**/*.ts'],
+    ignores: ['src/lib/client/uuid.ts'],
+    rules: {
+      'no-restricted-properties': ['error', { object: 'crypto', property: 'randomUUID', message: 'Use uuid() from @/lib/client/uuid: randomUUID is missing outside secure contexts.' }],
     },
   },
 ]

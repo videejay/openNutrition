@@ -1,5 +1,17 @@
 import { randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { sql } from 'drizzle-orm'
 import { createDb, setDbForTests, type Db } from '@/db'
+
+/**
+ * Run the SQL of one changeset again (a file under db/changelog), as an upgrade would: for tests of
+ * changesets that repair existing rows. PostgreSQL SQL; statements end in ";" on their own line or
+ * are split by a "--> statement-breakpoint" comment.
+ */
+export async function runMigration(db: Db, file: string) {
+  const text = readFileSync(new URL(`../db/changelog/${file}`, import.meta.url), 'utf8')
+  for (const stmt of text.split('--> statement-breakpoint')) if (stmt.trim()) await db.execute(sql.raw(stmt))
+}
 
 /**
  * The database the tests run on: in-memory PGlite, or a server from TEST_DATABASE_URL

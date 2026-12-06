@@ -55,7 +55,10 @@ export default function HowPage() {
       <Header title={t('how.title')} back={{ label: t('settings.targets'), to: '/settings/targets' }} />
       <p className="muted mb-4 px-1">{t('how.intro')}</p>
 
-      <Section title={t('how.rest')} footer={t('how.restNote')}>
+      <Section title={t('how.rest')} footer={p?.restingKcal ? t('how.restMeasured') : t('how.restNote')}>
+        {p?.restingKcal && sug ? (
+          <div className="lrow !block"><p className="how-v num"><b>{kcal(sug.bmr)}</b></p></div>
+        ) : (
         <div className="lrow !block">
           <p className="how-f num">10 × kg + 6.25 × cm − 5 × {t('how.age')} {sexTerm < 0 ? '−' : '+'} {Math.abs(sexTerm)}</p>
           {p && kg && sug ? (
@@ -66,6 +69,7 @@ export default function HowPage() {
             <p className="small muted mt-1">{t('how.needProfile')}</p>
           )}
         </div>
+        )}
       </Section>
 
       <Section title={t('how.day')} footer={t('how.dayNote')}>

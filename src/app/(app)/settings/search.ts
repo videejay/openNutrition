@@ -25,6 +25,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   ...page('drinks', 'drinks.title', ['drinks.goal', 'drinks.reminders', 'fast.title']),
   ...page('meals', 'settings.meals', ['settings.addMeal']),
   { href: '/supplements', key: 'tab.supplements' },
+  ...page('insulin', 'insulin.title', ['insulin.setting', 'insulin.defaults', 'settings.exportCsvInsulin']),
   ...page('notifications', 'notif.title', ['notif.reminders', 'drinks.push.enable', 'supp.remind', 'push.log.setting', 'push.weigh.setting', 'push.protein.setting', 'push.week.setting', 'notif.quiet', 'notif.test']),
   ...page('general', 'settings.general', ['settings.language', 'allergen.title', 'settings.units', 'settings.unitSystem', 'settings.energy', 'settings.dayStart']),
   ...page('look', 'look.title', ['settings.theme', 'look.accent', 'look.textSize', 'look.motion']),
@@ -32,7 +33,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   ...page('photos', 'settings.ai', ['settings.aiProvider', 'settings.aiConsent', 'settings.retention', ['ai.setup', { admin: true }], ['ai.cost.title', { admin: true }], ['ai.cc.title', { admin: true, local: 'never' }]]),
   ...page('data', 'settings.data', ['settings.export', 'settings.privacy', 'settings.tokens', 'share.settingsTitle', 'pair.row', ['local.backupTitle', { local: 'only' }]]),
   ...page('import', 'import.title', []),
-  ...page('account', 'settings.account', ['auth.displayName', ['settings.passkeys', { local: 'never' }], ['settings.sessions', { local: 'never' }], ['settings.password', { local: 'never' }], 'settings.delete', ['settings.invites', { admin: true, local: 'never' }]]),
+  ...page('account', 'settings.account', ['auth.displayName', ['settings.passkeys', { local: 'never' }], ['device.row', { local: 'never' }], ['settings.sessions', { local: 'never' }], ['settings.password', { local: 'never' }], 'settings.delete', ['settings.invites', { admin: true, local: 'never' }]]),
   { href: '/welcome?from=settings', key: 'settings.rerunSetup' },
   { href: '/about', key: 'settings.about' },
 ]

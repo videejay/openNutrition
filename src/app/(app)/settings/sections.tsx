@@ -22,12 +22,13 @@ import { ACCURACY_PLATES, PHOTOS_PER_DAY, PRICES_AS_OF, yearlyPhotoCost } from '
 import { addPasskey, deviceLabel, passkeyAssertion, passkeyCancelled, passkeysSupported } from '@/lib/client/passkey'
 import { addDays, localISO } from '@/lib/client/format'
 import { ActivityRings } from '@/components/ActivityRings'
-import { MAX_RINGS, RING_COLORS, RING_METRICS, ringColor, userRings, type RingConf, type RingColor, type RingMetric } from '@/lib/client/rings'
+import { ALL_SWATCHES, MAX_RINGS, RING_COLORS, RING_METRICS, isHexColor, ringColor, userRings, type RingConf, type RingColor, type RingMetric } from '@/lib/client/rings'
 import type { Targets } from '@/lib/client/types'
 import type { MessageKey } from '@/i18n'
 import { ALLERGENS } from '@/lib/allergens'
 import { DEFAULT_DAY_TARGETS, balanceWeek, weekBalance } from '@/lib/dayTargets'
 import { intlLocale } from '@/i18n/locales'
+import { INSULIN_CSV, InsulinSettingsPage } from '@/components/Insulin'
 
 export const PAGES = {
   targets: { title: 'settings.targets', icon: 'target', tint: 'var(--green)' },
@@ -35,6 +36,7 @@ export const PAGES = {
   drinks: { title: 'drinks.title', icon: 'glass', tint: 'var(--rc-sky)' },
   notifications: { title: 'notif.title', icon: 'bell', tint: 'var(--red)' },
   meals: { title: 'settings.meals', icon: 'utensils', tint: 'var(--orange)' },
+  insulin: { title: 'insulin.title', icon: 'syringe', tint: 'var(--red)' },
   general: { title: 'settings.general', icon: 'globe', tint: 'var(--teal)' },
   look: { title: 'look.title', icon: 'moon', tint: 'var(--indigo)' },
   // a page under Look & Today: its back button goes there, and the settings root does not list it
@@ -60,6 +62,8 @@ export function SettingsPageBody({ page }: { page: PageId }) {
       return <DrinksPage />
     case 'meals':
       return <MealsPage />
+    case 'insulin':
+      return <InsulinSettingsPage />
     case 'general':
       return <GeneralPage />
     case 'look':
@@ -257,7 +261,7 @@ function TargetsForm({ current, kj }: { current: Targets | null; kj: boolean }) 
     return r ? ringColor(r.color) : 'var(--grey)'
   }
   const conv = (v: number | undefined) => (v === undefined ? null : kj ? Math.round(v * 4.184) : v)
-  const initial = Object.fromEntries(TARGET_FIELDS.map(([k]) => [k, k === 'energy' ? conv(current?.energy) : (current?.[k] ?? null)])) as Record<string, number | null>
+  const initial = Object.fromEntries(TARGET_FIELDS.map(([k]) => [k, k === 'energy' ? conv(current?.energy) : k === 'water' && current?.water ? fmt.fromMl(current.water) : (current?.[k] ?? null)])) as Record<string, number | null>
   const [vals, setVals] = useState(initial)
   const today = localISO()
   const [from, setFrom] = useState(today)
@@ -267,10 +271,15 @@ function TargetsForm({ current, kj }: { current: Targets | null; kj: boolean }) 
   const patchMe = usePatchMe()
   const savedPk = user.settings.macroPerKg ? { protein: user.settings.macroPerKg.protein ?? 2, fat: user.settings.macroPerKg.fat ?? 0.8 } : null
   const [pk, setPk] = useState<{ protein: number; fat: number } | null>(savedPk)
+  // your own split in % (#15), applied like a preset: grams from today's energy target
+  const [own, setOwn] = useState<{ p: number | null; c: number | null; f: number | null } | null>(null)
+  const ownSum = own ? (own.p ?? 0) + (own.c ?? 0) + (own.f ?? 0) : 0
+  const applySplit = (energy: number, p: number, c: number, f: number) =>
+    setVals((v) => ({ ...v, protein: Math.round((energy * p) / 400 / 5) * 5, carbohydrate: Math.round((energy * c) / 400 / 5) * 5, fat: Math.round((energy * f) / 900) }))
   const dirty = JSON.stringify(vals) !== JSON.stringify(initial) || from !== today || JSON.stringify(pk) !== JSON.stringify(savedPk)
   async function save() {
     const targets: Record<string, number> = {}
-    for (const [k, v] of Object.entries(vals)) if (v !== null) targets[k] = k === 'energy' && kj ? v / 4.184 : v
+    for (const [k, v] of Object.entries(vals)) if (v !== null) targets[k] = k === 'energy' && kj ? v / 4.184 : k === 'water' ? Math.round(fmt.toMl(v)) : v
     setBusy(true)
     try {
       await api('/api/v1/me/targets', { method: 'PUT', body: { effectiveFrom: from, targets } })
@@ -340,11 +349,23 @@ function TargetsForm({ current, kj }: { current: Targets | null; kj: boolean }) 
                 <span className="lrow-m"><span className="lrow-s">{t('preset.hint')}</span></span>
                 <div className="chips !flex-wrap w-full">
                   {MACRO_PRESETS.map((p) => (
-                    <button key={p.id} className="chip" onClick={() => setVals((v) => ({ ...v, protein: Math.round((kcal * p.p) / 400 / 5) * 5, carbohydrate: Math.round((kcal * p.c) / 400 / 5) * 5, fat: Math.round((kcal * p.f) / 900) }))}>
+                    <button key={p.id} className="chip" onClick={() => applySplit(kcal, p.p, p.c, p.f)}>
                       {t(`preset.${p.id}` as MessageKey)} <span className="dim">{p.p}/{p.c}/{p.f}</span>
                     </button>
                   ))}
+                  <button className={'chip' + (own ? ' on' : '')} aria-expanded={!!own} onClick={() => setOwn(own ? null : { p: 30, c: 40, f: 30 })}>{t('preset.own')}</button>
                 </div>
+                {own && (
+                  <div className="flex flex-wrap items-center gap-2 w-full">
+                    {(['p', 'c', 'f'] as const).map((k) => (
+                      <span key={k} className="inline-flex items-center gap-1">
+                        <NumberInput className="t-in num !w-[64px]" value={own[k]} onChange={(v) => setOwn((o) => (o ? { ...o, [k]: v } : o))} ariaLabel={t(k === 'p' ? 'nutrient.protein' : k === 'c' ? 'nutrient.carbohydrate' : 'nutrient.fat') + ' %'} />
+                        <span className="t-u">% {t(k === 'p' ? 'nutrient.protein' : k === 'c' ? 'nutrient.carbohydrate' : 'nutrient.fat')}</span>
+                      </span>
+                    ))}
+                    <button className="btn tinted sm" disabled={ownSum !== 100} onClick={() => own && applySplit(kcal, own.p ?? 0, own.c ?? 0, own.f ?? 0)}>{ownSum === 100 ? t('preset.apply') : t('preset.sum', { pct: ownSum })}</button>
+                  </div>
+                )}
               </div>
             ) : null}
             <label className="lrow t-row" htmlFor={'t-' + k}>
@@ -358,8 +379,8 @@ function TargetsForm({ current, kj }: { current: Targets | null; kj: boolean }) 
                 </>
               ) : (
                 <>
-                  <NumberInput id={'t-' + k} className="t-in num" value={vals[k]} onChange={(v) => setField(k, v)} placeholder="–" ariaLabel={`${t(`nutrient.${k}` as MessageKey)} (${k === 'energy' && kj ? 'kJ' : u})`} />
-                  <span className="t-u">{k === 'energy' && kj ? 'kJ' : u}</span>
+                  <NumberInput id={'t-' + k} className="t-in num" value={vals[k]} onChange={(v) => setField(k, v)} placeholder="–" ariaLabel={`${t(`nutrient.${k}` as MessageKey)} (${k === 'energy' && kj ? 'kJ' : k === 'water' ? fmt.volumeUnit : u})`} />
+                  <span className="t-u">{k === 'energy' && kj ? 'kJ' : k === 'water' ? fmt.volumeUnit : u}</span>
                   {(k === 'protein' || k === 'carbohydrate' || k === 'fat') && <span className="t-pct num">{share(k) !== null ? `${share(k)} %` : ''}</span>}
                 </>
               )}
@@ -455,9 +476,13 @@ function RingsPage() {
               })}
             </div>
             <div className="ring-swatches" role="radiogroup" aria-label={t('rings.colour')}>
-              {RING_COLORS.map((c: RingColor) => (
+              {ALL_SWATCHES.map((c) => (
                 <button key={c} role="radio" aria-checked={c === r.color} aria-label={t(`rings.colour.${c}` as MessageKey)} className={'swatch' + (c === r.color ? ' on' : '')} style={{ '--sw': ringColor(c) } as React.CSSProperties} onClick={() => set(i, { color: c })} />
               ))}
+              {/* your own colour, like openGym's accent */}
+              <label className={'swatch swatch-own' + (isHexColor(r.color) ? ' on' : '')} style={isHexColor(r.color) ? ({ '--sw': r.color } as React.CSSProperties) : undefined} title={t('rings.colour.own')}>
+                <input type="color" aria-label={t('rings.colour.own')} value={isHexColor(r.color) ? r.color : '#ff3b30'} onChange={(e) => set(i, { color: e.target.value as RingColor })} />
+              </label>
             </div>
           </div>
         </section>
@@ -951,6 +976,7 @@ const EXPORTS: { path: string; title: MessageKey; tint: string }[] = [
   { path: '/api/v1/me/export?format=csv&kind=intakes', title: 'settings.exportCsvIntakes', tint: 'var(--green)' },
   { path: '/api/v1/me/export?format=csv&kind=measurements', title: 'settings.exportCsvMeasurements', tint: 'var(--green)' },
   { path: '/api/v1/me/export?format=csv&kind=notes', title: 'settings.exportCsvNotes', tint: 'var(--green)' },
+  { path: INSULIN_CSV, title: 'settings.exportCsvInsulin', tint: 'var(--green)' },
 ]
 
 function DataPage() {
@@ -1018,14 +1044,82 @@ function DataPage() {
 }
 
 /**
+ * "Sign in on another device" (#7): a one-time code the phone app (or any browser) types on its
+ * sign-in screen instead of a password. Ten minutes, single use, shown big with a countdown.
+ */
+function DeviceCodeRow() {
+  const { t } = useApp()
+  const [open, setOpen] = useState(false)
+  const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [now, setNow] = useState(0)
+  const make = async () => {
+    setBusy(true)
+    try {
+      setCode(await api<{ code: string; expiresAt: string }>('/api/v1/auth/device-code', { method: 'POST' }))
+      setNow(Date.now())
+    } catch (e) {
+      toast(errorText(e, t), true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const left = code ? Math.max(0, Date.parse(code.expiresAt) - now) : 0
+  useEffect(() => {
+    if (!open || !code || left <= 0) return
+    const tick = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(tick)
+  }, [open, code, left])
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  const mmss = `${Math.floor(left / 60_000)}:${String(Math.floor((left % 60_000) / 1000)).padStart(2, '0')}`
+  return (
+    <>
+      <Row icon="phone" tint="var(--blue)" title={t('device.row')} subtitle={t('device.rowSub')} chevron onClick={() => { setOpen(true); if (!code || left <= 0) void make() }} />
+      <Sheet open={open} onClose={() => setOpen(false)} title={t('device.row')}>
+        <p className="small muted mb-4">{t('device.steps')}</p>
+        <div className="pair-box">
+          <span className="pair-l">{t('pair.address')}</span>
+          <button className="pair-addr" onClick={() => navigator.clipboard?.writeText(origin).then(() => toast(t('common.copy')))}>
+            {origin.replace(/^https?:\/\//, '')} <Icon name="copy" />
+          </button>
+          <span className="pair-l mt-3">{t('pair.code')}</span>
+          {code && left > 0 ? (
+            <>
+              <span className="pair-code num" aria-live="polite" aria-label={code.code.replace(/-/g, '').split('').join(' ')}>{code.code}</span>
+              <span className="small muted num">{t('pair.valid', { time: mmss })}</span>
+            </>
+          ) : (
+            <span className="pair-code pair-code-off" aria-hidden="true">{busy ? '········' : '–'}</span>
+          )}
+        </div>
+        {code && left <= 0 && !busy && (
+          <>
+            <p className="small muted mt-3">{t('pair.expired')}</p>
+            <button className="btn tinted mt-2" onClick={() => void make()}>{t('pair.new')}</button>
+          </>
+        )}
+      </Sheet>
+    </>
+  )
+}
+
+/**
  * "Link openGym": a short code openGym redeems for a summary:read token (POST
  * /api/v1/integration/pair/redeem), so nobody copies a token by hand. The sheet shows the address
  * and the code big, counts the ten minutes down and says "Linked" once openGym used it.
  */
 function LinkOpenGym() {
   const { t } = useApp()
+  // openGym's server links by calling this server; an app that runs on the phone alone has none to
+  // call (the sheet showed https://localhost, and openGym said the address was invalid)
+  if (IS_LOCAL) return <Row icon="dumbbell" title={t('pair.row')} subtitle={t('pair.localOnly')} />
+  return <LinkOpenGymSheet />
+}
+
+function LinkOpenGymSheet() {
+  const { t, user } = useApp()
   const [open, setOpen] = useState(false)
-  const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null)
+  const [code, setCode] = useState<{ code: string; expiresAt: string; origins?: string[] } | null>(null)
   const [linked, setLinked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(0)
@@ -1033,7 +1127,7 @@ function LinkOpenGym() {
     setBusy(true)
     try {
       setLinked(false)
-      setCode(await api<{ code: string; expiresAt: string }>('/api/v1/integration/pair', { method: 'POST' }))
+      setCode(await api<{ code: string; expiresAt: string; origins?: string[] }>('/api/v1/integration/pair', { method: 'POST' }))
       setNow(Date.now())
     } catch (e) {
       toast(errorText(e, t), true)
@@ -1095,6 +1189,9 @@ function LinkOpenGym() {
               </>
             )}
             <p className="small muted mt-4">{t('pair.scope')}</p>
+            {code?.origins && code.origins.length === 0 && (
+              <div className="banner mt-3"><Icon name="warning" /><span>{user.role === 'admin' ? t('pair.noOriginsAdmin') : t('pair.noOrigins')}</span></div>
+            )}
           </>
         )}
       </Sheet>
@@ -1287,6 +1384,7 @@ function AccountPage() {
         ))}
         {canPasskey && <Row title={<span className="text-acc-ink">{t('settings.passkeyAdd')}</span>} onClick={newPasskey} />}
       </Section>
+      {!IS_LOCAL && <Section footer={t('device.hint')}><DeviceCodeRow /></Section>}
         </>
       )}
       {!IS_LOCAL && (

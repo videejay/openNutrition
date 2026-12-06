@@ -38,15 +38,15 @@ export function meanOfDays(days: DayOfMeal[]): Record<string, number> {
 
 /**
  * How much of a day this meal usually is. The three main meals are told by their id or name in
- * the six languages of the app; anything else (a snack, a meal of the person's own) gets what the
+ * the seven languages of the app; anything else (a snack, a meal of the person's own) gets what the
  * main meals leave, shared between the others.
  */
 export function mealShare(slot: { id: string; name: string }, slots: { id: string; name: string }[]): number {
   const kind = (s: { id: string; name: string }) => {
     const w = `${s.id} ${s.name}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    if (/breakfast|fruhstuck|zmorge|petit|dejeuner du matin|colazione|desayuno|pequeno/.test(w)) return 'breakfast'
-    if (/lunch|mittag|zmittag|dejeuner|pranzo|almuerzo|comida|almoco/.test(w)) return 'lunch'
-    if (/dinner|supper|abend|znacht|diner|cena|jantar/.test(w)) return 'dinner'
+    if (/breakfast|fruhstuck|zmorge|petit|dejeuner du matin|colazione|desayuno|pequeno|bua sang/.test(w)) return 'breakfast'
+    if (/lunch|mittag|zmittag|dejeuner|pranzo|almuerzo|comida|almoco|bua trua/.test(w)) return 'lunch'
+    if (/dinner|supper|abend|znacht|diner|cena|jantar|bua toi/.test(w)) return 'dinner'
     return 'other'
   }
   const MAIN: Record<string, number> = { breakfast: 0.25, lunch: 0.3, dinner: 0.3 }

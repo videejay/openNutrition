@@ -1,4 +1,5 @@
-// Suggested daily targets from a few answers. Resting energy uses the Mifflin-St Jeor equation,
+// Suggested daily targets from a few answers. Resting energy uses the Mifflin-St Jeor equation
+// (or the value someone had measured, when they enter one),
 // daily energy multiplies it by an activity factor (everyday movement plus training days), and
 // the goal shifts it by a weekly pace (7700 kcal per kg of body weight). Protein is set per kg
 // of body weight, fat at a quarter of the energy, carbohydrate takes the rest. These are a
@@ -20,6 +21,8 @@ export interface Profile {
   weightKg: number
   everyday: Everyday
   trainingDays: number
+  /** resting energy someone had measured (indirect calorimetry), kcal; used instead of the formula (#8) */
+  restingKcal?: number
 }
 
 export const PACE_KG_PER_WEEK: Record<'lose' | 'gain', Record<Pace, number>> = {
@@ -51,7 +54,7 @@ export function suggestTargets(p: Profile, year = new Date().getFullYear()): Sug
   const age = Math.min(100, Math.max(14, year - p.birthYear))
   const sex = p.sex === 'other' && p.calcAs ? p.calcAs : p.sex
   const sexTerm = sex === 'male' ? 5 : sex === 'female' ? -161 : -78
-  const bmr = 10 * p.weightKg + 6.25 * p.heightCm - 5 * age + sexTerm
+  const bmr = p.restingKcal && p.restingKcal > 0 ? p.restingKcal : 10 * p.weightKg + 6.25 * p.heightCm - 5 * age + sexTerm
   const factor = Math.min(2.1, EVERYDAY_FACTOR[p.everyday] + 0.05 * Math.min(7, Math.max(0, p.trainingDays)))
   const tdee = bmr * factor
   let adjustment = 0

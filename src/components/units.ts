@@ -55,11 +55,23 @@ function round(n: number) {
  * otherwise 100 g or ml. People who train weigh their food, so a catalogue's generic portion
  * ("1 reference serving (114 g)", "1 cup") is never the default.
  */
+/** "1 egg", "1 medium banana", "1 slice": one countable piece, not a measure (cup, tbsp, oz, a reference serving) */
+export function isPiece(label: string): boolean {
+  const l = label.trim().toLowerCase()
+  if (!/^1\s/.test(l)) return false
+  if (/\b(cup|cups|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|fl|lb|pounds?|g|grams?|kg|ml|l|liters?|litres?|quarts?|pints?|reference|serving|nlea|container|package|pkg|can|bottle|portion|scoop)\b/.test(l)) return false
+  return true
+}
+
 export function defaultAmount(b: NutritionBasis, imperial: boolean): { amount: number; unit: string } {
   const s = b.defaultServingId ? (b.servings ?? []).find((x) => x.id === b.defaultServingId) : undefined
   // USDA's measured portions ("p123": "1 cup", "1 reference serving") describe the food, not a pack
   const catalogue = s && (/^p\d+$/.test(s.id) || /\breference serving\b/i.test(s.label))
   if (s && !catalogue) return { amount: 1, unit: `serving:${s.id}` }
+  // a catalogue portion that is one countable piece ("1 egg whole", "1 Banana Peeled", "1 slice"):
+  // people log eggs and toast by the piece, not as 100 g (Discord: "I have no idea how many ounces an egg is")
+  const piece = (b.servings ?? []).find((x) => /^p\d+$/.test(x.id) && isPiece(x.label))
+  if (piece) return { amount: 1, unit: `serving:${piece.id}` }
   // a label that never states a weight can only be logged in its own servings
   if (b.basisUnit === 'serving' && b.servings?.[0]) return { amount: 1, unit: `serving:${b.servings[0].id}` }
   if (b.basisUnit === 'ml') return imperial ? { amount: 8, unit: 'fl_oz' } : { amount: 100, unit: 'ml' }

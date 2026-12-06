@@ -38,7 +38,7 @@ export function pushRepo({ db, dialect, t }: RepoCtx) {
       await db.update(u).set({ settings: { ...user.settings, timezone } }).where(eq(u.id, user.id))
     },
     /** Everyone who turned the reminder on (for the fast: who also has one running). */
-    usersWith: (flag: ReminderFlag) => db.select({ id: u.id, locale: u.locale, settings: u.settings }).from(u).where(reminderOn(flag)),
+    usersWith: (flag: ReminderFlag) => db.select({ id: u.id, locale: u.locale, settings: u.settings, unitSystem: u.unitSystem }).from(u).where(reminderOn(flag)),
     /** The same, as whole user rows (the supplement stack needs the user). */
     fullUsersWith: (flag: ReminderFlag) => db.select().from(u).where(reminderOn(flag)),
     dayEntries: (userId: string, date: string) =>

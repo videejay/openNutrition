@@ -56,7 +56,7 @@ describe('settings validation', () => {
     const r = await patch(ana, { today: { order: ['meals', 'bogus', 'overview', 'meals'], hidden: ['drinks', 'overview', 'meals', 'training', 'nope'] } })
     expect(r.status).toBe(200)
     const saved = (await me(ana)).today
-    expect(saved.order).toEqual(['week', 'meals', 'supplements', 'note', 'overview', 'fits', 'drinks', 'fasting'])
+    expect(saved.order).toEqual(['week', 'meals', 'supplements', 'insulin', 'note', 'overview', 'fits', 'drinks', 'fasting'])
     expect(saved.hidden.sort()).toEqual(['drinks', 'training'])
     expect((await patch(ana, { today: null })).status).toBe(200)
     expect((await me(ana)).today).toBeNull()

@@ -24,12 +24,20 @@ export interface FoodQuery {
   mine?: boolean
   /** the person's language: a record named in it ranks by that name */
   locale?: string
-  /** English equivalents of a word ("haferflocken" -> ["oats"]) */
+  /** English equivalents of a word ("haferflocken" -> ["oats"]), in the person's language */
   englishFor: (word: string) => string[]
+  /** Vietnamese: the typed syllables as the words of the catalogue ("dau phu" -> "dau phu", "tofu"...) */
+  vietnameseTokens?: (words: string[]) => string[]
 }
 
 // Forms nobody means unless they type them: sorted after the plain food.
 const STOPWORDS = new Set(['of', 'the', 'and', 'with', 'a', 'an', 'de', 'di', 'da', 'do', 'du', 'des', 'del', 'della', 'dei', 'd', 'la', 'le', 'les', 'el', 'il', 'lo', 'et', 'e', 'y', 'con', 'avec', 'com', 'mit', 'und', 'der', 'die', 'das', 'von'])
+// Vietnamese searches: unaccented syllables collide with most of the list above (la = lá leaf, le = lê pear,
+// da = da skin, do = đỏ red, de = dê goat, di = dì, du = đu đủ, d = đ, lo = lò/lọ, e = ê, y = ý, con = con
+// classifier, com = cơm rice), so only words that cannot be Vietnamese food words stay:
+//   va (và, and), voi (với, with), and English of / the / and / with (people mix English in).
+// Left out on purpose: "an" (ăn, to eat: "đồ ăn vặt") and "a" (à/á).
+const STOPWORDS_VI = new Set(['va', 'voi', 'of', 'the', 'and', 'with'])
 // Whole words (plural and -d forms too), so "pie" never hits "pieces".
 const UNUSUAL = ['dried', 'dehydrated', 'powder', 'freeze', 'frozen', 'canned', 'babyfood', 'infant', 'imitation', 'juice', 'nectar', 'sauce', 'chip', 'overripe', 'unripe', 'sweetened', 'concentrate', 'strained', 'fried', 'coated', 'breaded', 'cake', 'patty', 'patties', 'sandwich', 'salad', 'stick', 'scalloped', 'flavored', 'pie', 'soup', 'casserole', 'dip', 'melon', 'nugget', 'alaska', 'getrocknet', 'gedorrt', 'paniert', 'frittiert']
 // Words that mark the everyday version of a food; more of them ranks higher (English and Swiss German).
@@ -74,8 +82,11 @@ export function searchFoodsQuery({ db, dialect, t }: RepoCtx, visible: SQL, inpu
   const W1 = dialect.wordEnd
   // connecting words never have to match ("petto di pollo", "flocons d'avoine", "milk of ...")
   const words = key.split(' ').filter((w) => w.length > 0)
-  const content = words.filter((w) => !STOPWORDS.has(w))
-  const tokens = (content.length ? content : words).slice(0, 8)
+  const vi = input.locale === 'vi'
+  const stop = vi ? STOPWORDS_VI : STOPWORDS
+  const content = words.filter((w) => !stop.has(w))
+  const picked = content.length ? content : words
+  const tokens = (vi && input.vietnameseTokens ? input.vietnameseTokens(picked) : picked).slice(0, 8)
   const like = (w: string) => sql`${foods.searchText} like ${'%' + escapeLike(w) + '%'}`
   // each word, or its English equivalent ("haferflocken" -> "oats"), must appear
   const allTokens = sql.join(

@@ -72,11 +72,20 @@ export function candidates(appUrl = config().APP_URL, configured = config().OPEN
   if (configured) out.push(configured)
   try {
     const host = new URL(appUrl).hostname
+    // an IP address has no domain to put gym. in front of (192.168.1.20 gave https://gym.168.1.20, #28)
+    const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':') || host.startsWith('[')
     const parts = host.split('.')
     const domain = parts.length > 2 ? parts.slice(1).join('.') : host
-    if (domain.includes('.')) out.push(`https://gym.${domain}`, `https://opengym.${domain}`, `https://app.opengym.ch`)
+    if (!isIp && domain.includes('.')) out.push(`https://gym.${domain}`, `https://opengym.${domain}`, `https://app.opengym.ch`)
   } catch {}
-  return [...new Set(out.map((u) => normalizeBase(u)))]
+  // a guess that is no valid address is left out, never an error for the whole request
+  const ok: string[] = []
+  for (const u of out) {
+    try {
+      ok.push(normalizeBase(u))
+    } catch {}
+  }
+  return [...new Set(ok)]
 }
 
 export async function discover(): Promise<string | null> {

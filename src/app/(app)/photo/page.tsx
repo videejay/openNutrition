@@ -1,6 +1,7 @@
 'use client'
 // Meal photo -> AI suggestions -> the user corrects foods and amounts -> diary.
 // Nothing is saved without the explicit "Save" below. Nutrients come from the catalogue.
+import { uuid } from '@/lib/client/uuid'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -398,7 +399,7 @@ export default function PhotoPage() {
           setItems((s) =>
             picker?.key
               ? s.map((x) => (x.key === picker.key ? { ...x, match: m, amount: m.basisUnit === 'serving' ? 1 : x.amount } : x))
-              : [...s, { key: crypto.randomUUID(), label: f.name, matches: [], match: m, amount: m.basisUnit === 'serving' ? 1 : 100 }],
+              : [...s, { key: uuid(), label: f.name, matches: [], match: m, amount: m.basisUnit === 'serving' ? 1 : 100 }],
           )
           setPicker(null)
         }}

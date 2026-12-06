@@ -15,6 +15,7 @@ export interface Limit {
 export const LIMITS = {
   login: { max: 10, windowMs: 15 * 60_000 },
   pairRedeem: { max: 10, windowMs: 15 * 60_000 },
+  deviceRedeem: { max: 10, windowMs: 15 * 60_000 },
   // REGISTER_LIMIT_PER_HOUR: sign-ups per IP and hour (5); the e2e suite creates more than that
   register: { max: Number(process.env.REGISTER_LIMIT_PER_HOUR) || 5, windowMs: 60 * 60_000 },
   aiAnalyze: { max: 20, windowMs: 60 * 60_000 },

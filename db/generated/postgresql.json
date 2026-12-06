@@ -786,6 +786,33 @@
         "CREATE INDEX IF NOT EXISTS \"foods_search_trgm\" ON \"foods\" USING gin (\"search_text\" gin_trgm_ops)",
         "CREATE INDEX IF NOT EXISTS \"supplements_search_trgm\" ON \"supplements\" USING gin (\"search_text\" gin_trgm_ops)"
       ]
+    },
+    {
+      "id": "0002-search-text-fold-d",
+      "author": "opennutrition",
+      "filename": "db/changelog/0002-search-text-fold-d/changelog.yaml",
+      "md5sum": "9:554fdb4e4072db2af54c16466455b524",
+      "description": "sqlFile path=search_text_fold_d.postgresql.sql",
+      "comments": "Put the folded name, brand and names in front of search_text for rows with đ/Đ.",
+      "baseline": false,
+      "statements": [
+        "UPDATE \"foods\"\nSET \"search_text\" = left(btrim(regexp_replace(regexp_replace(lower(translate(normalize(concat_ws(' ', \"name\", \"brand\", (SELECT string_agg(v, ' ') FROM jsonb_each_text(\"names\") AS t(k, v))), NFC),\n    'àÀáÁảẢãÃạẠăĂằẰắẮẳẲẵẴặẶâÂầẦấẤẩẨẫẪậẬèÈéÉẻẺẽẼẹẸêÊềỀếẾểỂễỄệỆìÌíÍỉỈĩĨịỊòÒóÓỏỎõÕọỌôÔồỒốỐổỔỗỖộỘơƠờỜớỚởỞỡỠợỢùÙúÚủỦũŨụỤưƯừỪứỨửỬữỮựỰỳỲýÝỷỶỹỸỵỴđĐ',\n    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeeeeeeeeeeeeiiiiiiiiiioooooooooooooooooooooooooooooooooouuuuuuuuuuuuuuuuuuuuuuyyyyyyyyyydd'\n  )), '[^a-z0-9%.,+ ]+', ' ', 'g'), '[[:space:]]+', ' ', 'g')) || ' ' || \"search_text\", 2000)\nWHERE concat_ws(' ', \"name\", \"brand\", \"names\"::text) ~ '[đĐ]'",
+        "UPDATE \"supplements\"\nSET \"search_text\" = left(btrim(regexp_replace(regexp_replace(lower(translate(normalize(concat_ws(' ', \"name\", \"brand\"), NFC),\n    'àÀáÁảẢãÃạẠăĂằẰắẮẳẲẵẴặẶâÂầẦấẤẩẨẫẪậẬèÈéÉẻẺẽẼẹẸêÊềỀếẾểỂễỄệỆìÌíÍỉỈĩĨịỊòÒóÓỏỎõÕọỌôÔồỒốỐổỔỗỖộỘơƠờỜớỚởỞỡỠợỢùÙúÚủỦũŨụỤưƯừỪứỨửỬữỮựỰỳỲýÝỷỶỹỸỵỴđĐ',\n    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeeeeeeeeeeeeiiiiiiiiiioooooooooooooooooooooooooooooooooouuuuuuuuuuuuuuuuuuuuuuyyyyyyyyyydd'\n  )), '[^a-z0-9%.,+ ]+', ' ', 'g'), '[[:space:]]+', ' ', 'g')) || ' ' || \"search_text\", 2000)\nWHERE concat_ws(' ', \"name\", \"brand\") ~ '[đĐ]'"
+      ]
+    },
+    {
+      "id": "0003-insulin-doses",
+      "author": "opennutrition",
+      "filename": "db/changelog/0003-insulin-doses.yaml",
+      "md5sum": "9:4995e1368ca651d7004378455f113262",
+      "description": "createTable tableName=insulin_doses; createIndex indexName=insulin_doses_user_date_idx, tableName=insulin_doses; addForeignKeyConstraint baseTableName=insulin_doses, constraintName=insulin_doses_user_id_users_id_fk, referencedTableName=users",
+      "comments": "",
+      "baseline": false,
+      "statements": [
+        "CREATE TABLE insulin_doses (id UUID DEFAULT gen_random_uuid() NOT NULL, user_id UUID NOT NULL, date date NOT NULL, taken_at TIMESTAMP WITH TIME ZONE NOT NULL, units REAL NOT NULL, kind TEXT NOT NULL, insulin TEXT, glucose REAL, note TEXT, created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL, CONSTRAINT insulin_doses_pkey PRIMARY KEY (id))",
+        "CREATE INDEX insulin_doses_user_date_idx ON insulin_doses(user_id, date)",
+        "ALTER TABLE insulin_doses ADD CONSTRAINT insulin_doses_user_id_users_id_fk FOREIGN KEY (user_id) REFERENCES users (id) ON UPDATE NO ACTION ON DELETE CASCADE"
+      ]
     }
   ]
 }

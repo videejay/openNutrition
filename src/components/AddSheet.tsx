@@ -38,7 +38,7 @@ export function AddSheet({ open, onClose, date, meal }: { open: boolean; onClose
   const water = async (n: number) => {
     try {
       await quickWater(n, d, t)
-      toast(t('drinks.logged', { ml: n, name: t('drinks.kind.water') }))
+      toast(t('drinks.logged', { ml: fmt.volume(n), name: t('drinks.kind.water') }))
     } catch (e) {
       toast(errorText(e, t), true)
     }
@@ -181,8 +181,7 @@ export function AddSheet({ open, onClose, date, meal }: { open: boolean; onClose
 
         <div className="sec-t !mt-0"><span className="h-ic"><Icon name="glass" />{t('drinks.title')}</span></div>
         <div className="water-actions mb-4">
-          <button className="btn tinted" onClick={() => water(250)}>+250 ml</button>
-          <button className="btn tinted" onClick={() => water(500)}>+500 ml</button>
+          {fmt.glasses.map((g) => <button key={g} className="btn tinted" onClick={() => water(g)}>+{fmt.volume(g)}</button>)}
           <button className="btn" onClick={() => { onClose(); setDrink(true) }}><Icon name="plus" /> {t('drinks.other')}</button>
         </div>
 

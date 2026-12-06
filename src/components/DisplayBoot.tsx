@@ -3,9 +3,12 @@
 // <head> already set the size before the first paint; this installs the rest (the matchMedia
 // answer for Motion "Less") once the bundle runs.
 import { useEffect } from 'react'
-import { applyDisplay, readDisplay } from '@/lib/client/display'
+import { applyDisplay, readDisplay, stopIosFocusZoom } from '@/lib/client/display'
 
-if (typeof window !== 'undefined') applyDisplay(readDisplay())
+if (typeof window !== 'undefined') {
+  applyDisplay(readDisplay())
+  stopIosFocusZoom()
+}
 
 export function DisplayBoot() {
   useEffect(() => {

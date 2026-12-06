@@ -67,6 +67,7 @@ const FILLER = new Set(['and', 'with', 'the', 'raw', 'fresh', 'cooked', 'food', 
 function stems(s: string): string[] {
   return s
     .toLowerCase()
+    .replace(/đ/g, 'd')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .split(/[^a-z]+/)
@@ -74,24 +75,69 @@ function stems(s: string): string[] {
     .map((w) => w.slice(0, Math.max(4, w.length - 2)))
 }
 
+/** Words that describe a food but never name one: sharing only these ("white") is no match. */
+const MODIFIERS = new Set(
+  'white brown black green yellow golden dark light whole grain long short cooked boiled steamed fried stir grilled roasted baked braised stewed poached sauteed sliced chopped diced ground dried dry uncooked frozen canned sweet unsweetened lean boneless skinless organic'
+    .split(' ')
+    .flatMap(stems),
+)
+const COOKED = /\b(cooked|boiled|steamed|fried|stir|grilled|roasted|baked|braised|stewed|poached|sauteed|prepared)\b/
+const DRY = /\b(raw|dry|dried|uncooked)\b/
+/** Ready to eat without cooking: a canned staple is soaked, not dry. */
+const READY = /\b(canned|drained|jarred)\b/
+/** Foods eaten cooked whose dry form weighs about a third as much: dry rice for cooked rice triples the calories. */
+const STAPLES = new Set(['rice', 'pasta', 'spaghetti', 'macaroni', 'noodle', 'noodles', 'quinoa', 'couscous', 'bulgur', 'barley', 'millet', 'lentil', 'lentils', 'chickpea', 'chickpeas', 'oatmeal', 'porridge'])
+
+const plainWords = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .split(/[^a-z]+/)
+    .filter(Boolean)
+
 /**
  * Find catalogue candidates for one AI guess: the name first, then its search terms. A result
  * must share a real word with what the model saw; the fuzzy search alone would otherwise offer
- * tomato purée for "pizza" when the catalogue has no pizza.
+ * tomato purée for "pizza" when the catalogue has no pizza. A colour or a cooking word is not
+ * enough ("white" would offer white grapefruit juice for white rice). A staple on a plate is
+ * cooked, so its dry entry and its flour are left out unless the model says it is dry; for
+ * other foods the entry in the same state (cooked or raw) as the guess comes first.
  */
 export async function matchCandidate(db: Db, userId: string, c: Pick<AiCandidate, 'name' | 'searchTerms'>): Promise<Food[]> {
-  const want = new Set([c.name, ...c.searchTerms].flatMap(stems))
+  const guess = [c.name, ...c.searchTerms]
+  const all = [...new Set(guess.flatMap(stems))]
+  const heads = all.filter((st) => !MODIFIERS.has(st))
+  const want = heads.length ? heads : all
+  // the name decides the state and the staple: search terms are other names, and "raw white rice"
+  // or "oatmeal" among them must not make cooked rice dry or rolled oats porridge
+  const named = plainWords(c.name)
+  const saysDry = DRY.test(named.join(' '))
+  const saysCooked = !saysDry && COOKED.test(named.join(' '))
+  const staple = !saysDry && named.some((w) => STAPLES.has(w))
   const related = (f: Food) => {
-    const words = (f.name + ' ' + (f.brand ?? '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/)
-    return [...want].some((st) => words.some((w) => w.startsWith(st)))
+    const words = plainWords(f.name + ' ' + (f.brand ?? ''))
+    if (!want.some((st) => words.some((w) => w.startsWith(st)))) return false
+    // a staple needs a cooked or canned entry: "white rice, long grain, unenriched" is dry without saying so
+    return !staple || COOKED.test(words.join(' ')) || READY.test(words.join(' '))
   }
   const seen = new Map<string, Food>()
-  for (const q of [c.name, ...c.searchTerms].slice(0, 4)) {
+  for (const q of guess.slice(0, 4)) {
     const r = await searchFoods(db, userId, { q, page: 1, pageSize: 6, sort: 'relevance', complete: false, mine: false, source: undefined, hasBarcode: undefined })
     for (const f of r.items) if (!seen.has(f.id) && related(f)) seen.set(f.id, f)
     if (seen.size >= 5) break
   }
-  return [...seen.values()].slice(0, 5)
+  // 0: same state as the guess, 1: unknown, 2: the opposite state. The sort keeps search order within a rank.
+  const rank = (f: Food) => {
+    const name = plainWords(f.name).join(' ')
+    const cooked = COOKED.test(name)
+    const raw = DRY.test(name)
+    if (saysCooked) return cooked ? 0 : raw ? 2 : 1
+    if (saysDry) return raw ? 0 : cooked ? 2 : 1
+    return 1
+  }
+  return [...seen.values()].sort((a, b) => rank(a) - rank(b)).slice(0, 5)
 }
 
 export async function purgeExpiredPhotos(db: Db) {

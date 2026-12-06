@@ -26,6 +26,8 @@ export interface Dialect {
   jsonIsTrue(doc: Expr, ...path: string[]): SQL<boolean>
   /** Whether a JSON object has the key (at the top level). */
   jsonHas(doc: Expr, key: string): SQL<boolean>
+  /** Whether a JSON array (at the top level) holds this string. */
+  jsonArrayHas(doc: Expr, value: string): SQL<boolean>
   /** A JSON object with b's keys laid over a's. */
   jsonMerge(a: Expr, b: SQL): SQL
 

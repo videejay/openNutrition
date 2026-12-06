@@ -21,6 +21,7 @@ import { mondayOf, weekBalance } from '@/lib/weekBalance'
 import { FastingCard } from '@/components/FastingCard'
 import { GettingStarted } from '@/components/GettingStarted'
 import { SwipeRow } from '@/components/SwipeRow'
+import { InsulinDayCard } from '@/components/Insulin'
 import { Bar, Empty, ErrorBox, Segmented, Sheet, Skeleton, toast, errorText, Tip } from '@/components/ui'
 import { api, invalidate, useApi } from '@/lib/client/api'
 import { addDays, localISO, PLAN_DAYS } from '@/lib/client/format'
@@ -73,7 +74,7 @@ export default function TodayPage() {
     shortcutDone.current = true
     window.history.replaceState(null, '', '/')
     quickWater(shortcutMl, localISO(), t).then(
-      () => toast(t('drinks.logged', { ml: fmt.num(shortcutMl), name: t('drinks.kind.water') })),
+      () => toast(t('drinks.logged', { ml: fmt.volume(shortcutMl), name: t('drinks.kind.water') })),
       (e: Error) => toast(e.message, true),
     )
   }, [shortcutMl, t, fmt])
@@ -342,6 +343,11 @@ export default function TodayPage() {
         <SupplementsToday items={stack.data?.items} date={date} />
       </>
     ),
+    insulin: (
+      <>
+        <InsulinDayCard date={date} heading={date === today} />
+      </>
+    ),
     note: (
       <>
         {day.data && <DayNote key={date} date={date} note={day.data.note} />}
@@ -468,7 +474,7 @@ function RingsExplained({ open, onClose, day }: { open: boolean; onClose: () => 
   const { t, fmt, user } = useApp()
   const conf = userRings(user)
   const fmtV = (m: RingMetric, v: number | undefined) =>
-    v === undefined ? '?' : m === 'energy' ? fmt.energy(v) : m === 'water' ? `${fmt.num(v / 1000, 1)} l` : m === 'supplements' ? String(v) : `${fmt.num(v, 0)} g`
+    v === undefined ? '?' : m === 'energy' ? fmt.energy(v) : m === 'water' ? fmt.litres(v) : m === 'supplements' ? String(v) : `${fmt.num(v, 0)} g`
   return (
     <Sheet open={open} onClose={onClose} title={t('rings.explainTitle')}>
       <p className="small muted mb-3">{t('rings.explainIntro')}</p>
@@ -534,7 +540,7 @@ function Overview({ totals, targets, doses, water }: { totals: Totals; targets: 
       return (
         <div key={c} className="ov-stat" style={{ '--c': color } as React.CSSProperties}>
           <dt><Icon name="glass" /><span>{t('drinks.water')}</span></dt>
-          <dd className="ov-v num"><b>{fmt.num(water / 1000, 1)}</b><span>{g ? `/${fmt.num(g / 1000, 1)}` : ''} l</span></dd>
+          <dd className="ov-v num"><b>{fmt.fromMl(water) === water ? fmt.num(water / 1000, 1) : fmt.num(fmt.fromMl(water), 0)}</b><span>{g ? `/${fmt.fromMl(g) === g ? fmt.num(g / 1000, 1) : fmt.num(fmt.fromMl(g), 0)}` : ''} {fmt.volumeUnit === 'ml' ? 'l' : 'fl oz'}</span></dd>
         </div>
       )
     const partial = isPartial(totals, c as NutrientCode)
@@ -812,7 +818,7 @@ function WaterCard({ day, goal, date }: { day?: Day; goal?: number; date: string
   const add = async (n: number) => {
     try {
       await quickWater(n, date, t)
-      toast(t('drinks.logged', { ml: fmt.num(n), name: t('drinks.kind.water') }))
+      toast(t('drinks.logged', { ml: fmt.volume(n), name: t('drinks.kind.water') }))
     } catch (e) {
       toast(errorText(e, t), true)
     }
@@ -833,24 +839,23 @@ function WaterCard({ day, goal, date }: { day?: Day; goal?: number; date: string
         <Link href="/settings/notifications" className="hit text-acc-ink text-[0.8125rem] inline-flex items-center gap-1"><Icon name="bell" /> {t('drinks.reminders')}</Link>
       </h2>
       <div className="water-head">
-        <b className="num">{fmt.num(ml / 1000, ml % 1000 === 0 ? 0 : 2)} l</b>
-        <span className="num">{goal ? t('drinks.ofGoal', { goal: fmt.num(goal / 1000, 1) }) : t('drinks.noGoal')}</span>
+        <b className="num">{fmt.litres(ml, ml % 1000 === 0 ? 0 : 2)}</b>
+        <span className="num">{goal ? t('drinks.ofGoal', { goal: fmt.litres(goal) }) : t('drinks.noGoal')}</span>
       </div>
       <div className="wbar" role="progressbar" aria-valuenow={ml} aria-valuemin={0} aria-valuemax={goal ?? undefined} aria-label={t('drinks.water')}>
         <i style={{ width: `${goal ? Math.min(100, (ml / goal) * 100) : ml ? 100 : 0}%` }} />
       </div>
       <div className="water-actions">
-        <button className="btn tinted" onClick={() => add(250)}>+250 ml</button>
-        <button className="btn tinted" onClick={() => add(500)}>+500 ml</button>
+        {fmt.glasses.map((g) => <button key={g} className="btn tinted" onClick={() => add(g)}>+{fmt.volume(g)}</button>)}
         <button className="btn" onClick={() => setSheet(true)}><Icon name="plus" /> {t('drinks.other')}</button>
       </div>
-      {!!day?.drinks.mealMl && <p className="small muted mt-2">{t('drinks.fromMeals', { ml: fmt.num(day.drinks.mealMl) })}</p>}
+      {!!day?.drinks.mealMl && <p className="small muted mt-2">{t('drinks.fromMeals', { ml: fmt.volume(day.drinks.mealMl) })}</p>}
       {day && day.drinks.entries.length > 0 && (
         <div className="drink-chips">
           {/* one chip per kind of drink; × takes back the latest glass of it */}
           {groupDrinks(day.drinks.entries).map(({ name, list, ml }) => (
             <span key={name} className={'drink-chip' + (list.some((e) => e.pending) ? ' opacity-70' : '')}>
-              {name}{list.length > 1 ? ` ${list.length}×` : ''}{ml ? ` · ${fmt.num(ml)} ml` : ''}
+              {name}{list.length > 1 ? ` ${list.length}×` : ''}{ml ? ` · ${fmt.volume(ml)}` : ''}
               <button onClick={() => undo(list[list.length - 1])} aria-label={t('drinks.undoOne', { name })}><Icon name="xmark" /></button>
             </span>
           ))}

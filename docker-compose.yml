@@ -34,7 +34,7 @@ services:
 
   app:
     build: { context: ., target: app }
-    image: opennutrition:latest
+    image: ghcr.io/duartesantos8/opennutrition:latest
     restart: unless-stopped
     depends_on:
       db: { condition: service_healthy }
@@ -52,7 +52,7 @@ services:
   tools:
     profiles: ["tools"]
     build: { context: ., target: tools }
-    image: opennutrition-tools:latest
+    image: ghcr.io/duartesantos8/opennutrition-tools:latest
     depends_on:
       db: { condition: service_healthy }
     env_file: .env

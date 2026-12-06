@@ -32,7 +32,10 @@ const labelSchema = z.object({
 
 export const labelJsonSchema = {
   type: 'object',
-  required: ['isLabel', 'per', 'energyKcal', 'fat', 'carbohydrate', 'protein'],
+  // the rows an EU label always prints are required (still nullable): with schema-constrained output a
+  // field that is not required can simply be skipped, and sugars / saturates were dropped though they
+  // were on the label (#27, thanks @loewe312). Forcing the optional rows made models invent values.
+  required: ['isLabel', 'per', 'energyKcal', 'fat', 'saturatedFat', 'carbohydrate', 'sugars', 'protein', 'salt'],
   properties: {
     isLabel: { type: 'boolean' },
     productName: { type: ['string', 'null'] },

@@ -13,6 +13,7 @@ import { diaryRepo } from './diary'
 import { foodsRepo } from './foods'
 import { idempotencyRepo } from './idempotency'
 import { importsRepo } from './imports'
+import { insulinRepo } from './insulin'
 import { integrationRepo } from './integration'
 import { passkeysRepo } from './passkeys'
 import { pushRepo } from './push'
@@ -38,6 +39,7 @@ const factories = {
   foods: foodsRepo,
   idempotency: idempotencyRepo,
   imports: importsRepo,
+  insulin: insulinRepo,
   integration: integrationRepo,
   passkeys: passkeysRepo,
   push: pushRepo,

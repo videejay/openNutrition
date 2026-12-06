@@ -56,4 +56,7 @@ restore mechanism for the whole server.
 ## Upgrades
 
 Pull or build the new image and restart; migrations run on start (`AUTO_MIGRATE=true` in the image) or with
-`docker compose --profile tools run --rm tools npm run db:migrate`. Back up before upgrading.
+`docker compose --profile tools run --rm tools npm run db:migrate`. Back up before upgrading. If you migrate
+with the tools container, stop the app first (`docker compose stop app`) and start the new one afterwards:
+some migrations repair existing rows (0018 refolds search keys), and an old app still writing in between
+would store rows the repair has already passed.

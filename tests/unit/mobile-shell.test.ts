@@ -65,6 +65,7 @@ describe('picker words', () => {
   it('speaks the phone language, English otherwise', () => {
     expect(pickLocale(['de-CH', 'en'])).toBe('de')
     expect(pickLocale(['pt-BR'])).toBe('pt')
+    expect(pickLocale(['vi-VN'])).toBe('vi')
     expect(pickLocale(['ja-JP'])).toBe('en')
     expect(pickLocale([])).toBe('en')
   })
@@ -75,7 +76,7 @@ describe('picker words', () => {
   })
 
   it('uses no em dashes (openGym copy rule)', () => {
-    for (const l of ['en', 'de', 'fr', 'it', 'es', 'pt'] as const) {
+    for (const l of ['en', 'de', 'fr', 'it', 'es', 'pt', 'vi'] as const) {
       const t = messages(l)
       for (const k of PACK_KEYS.en) expect(t(k as Parameters<typeof t>[0]), `${l} ${k}`).not.toContain('—')
     }

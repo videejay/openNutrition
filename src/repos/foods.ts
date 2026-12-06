@@ -72,6 +72,22 @@ export function foodsRepo(ctx: RepoCtx) {
     async update(id: string, set: Partial<NewFood>) {
       await db.update(f).set({ ...set, updatedAt: new Date() }).where(eq(f.id, id))
     },
+    /** The same as update(), with the changed row back. */
+    async updateReturning(id: string, set: Partial<NewFood>): Promise<Food> {
+      const [r] = await dialect.updateReturning(db, f, { ...set, updatedAt: new Date() }, eq(f.id, id))
+      return r
+    },
+    /** A product someone added by hand (source 'user'), whoever it belongs to. */
+    async userFood(id: string): Promise<Food | null> {
+      const [r] = await db.select().from(f).where(and(eq(f.id, id), eq(f.source, 'user'))).limit(1)
+      return r ?? null
+    },
+    async removeBarcodes(foodId: string) {
+      await db.delete(fb).where(eq(fb.foodId, foodId))
+    },
+    async remove(id: string) {
+      await db.delete(f).where(eq(f.id, id))
+    },
     /** Bookkeeping of a catalogue import: the run's id. */
     async startImportRun(v: { source: string; fileName: string | null; sourceVersion: string | null }): Promise<number> {
       const [r] = await dialect.insertReturning(db, t.importRuns, v)

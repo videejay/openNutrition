@@ -38,10 +38,13 @@ export async function matchLine(db: Db, userId: string, line: string, opts: { pl
   return { line, query: p.food, food: hit ? foodDto(hit) : null, amount, unit }
 }
 
-/** "2 eggs, a banana and 200 g skyr" -> ["2 eggs", "a banana", "200 g skyr"] (English and German). */
-export function splitMeal(text: string): string[] {
+/** "2 eggs, a banana and 200 g skyr" -> ["2 eggs", "a banana", "200 g skyr"] (and the same words in the other app languages). */
+// "com" is Portuguese for "with" but also unaccented Vietnamese "cơm" (rice), so Vietnamese gets its own list
+const SEPARATOR = /\n|;|,(?!\d)|\s+(?:and|und|with|mit|plus|et|avec|e|con|y|com|và|với|\+|&)\s+/i
+const SEPARATOR_VI = /\n|;|,(?!\d)|\s+(?:and|with|plus|và|với|\+|&)\s+/i
+export function splitMeal(text: string, locale?: string): string[] {
   return text
-    .split(/\n|;|,(?!\d)|\s+(?:and|und|with|mit|plus|et|avec|e|con|y|com|\+|&)\s+/i)
+    .split(locale === 'vi' ? SEPARATOR_VI : SEPARATOR)
     .map((s) => s.trim())
     .filter((s) => s.length >= 2)
     .slice(0, 20)

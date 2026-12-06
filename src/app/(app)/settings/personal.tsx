@@ -14,7 +14,7 @@ import { useHasPlugin } from '@/lib/client/native'
 import { allowNativeReminders, syncNativeReminders } from '@/lib/client/nativeReminders'
 import { ensurePush, pushSupported } from '@/lib/client/push'
 import type { StackItem, Targets, User } from '@/lib/client/types'
-import { TODAY_ALWAYS, TODAY_CARDS, isDefaultToday, moveCard, todayHidden, todayOrder, type TodayCard, type TodayId } from '@/lib/todayLayout'
+import { TODAY_ALWAYS, TODAY_CARDS, isDefaultToday, moveCard, optionalCardOn, todayHidden, todayOrder, type TodayCard, type TodayId } from '@/lib/todayLayout'
 import type { MessageKey } from '@/i18n'
 import { SettingsLink } from './sections'
 import { usePatchMe } from './usePatchMe'
@@ -26,8 +26,7 @@ export function LookPage() {
   const patch = usePatchMe()
   const themes = ['system', 'dark', 'light'] as const
   const accent = accentId(user.settings.accent)
-  const fasting = !!user.settings.fasting?.enabled
-  const listed = TODAY_CARDS.filter((id) => id !== 'fasting' || fasting)
+  const listed = TODAY_CARDS.filter((id) => optionalCardOn(id, user.settings))
   const hidden = todayHidden(user.settings.today)
   const shown = listed.filter((id) => !hidden.has(id)).length
 
@@ -155,8 +154,8 @@ export function TodaySettingsPage() {
   const [conf, setConf] = useState(user.settings.today ?? null)
   const order = todayOrder(conf)
   const hidden = todayHidden(conf)
-  // the fasting card only exists while the timer is on (Settings, Drinks): no row for a card that cannot show
-  const listed = order.filter((id) => id !== 'fasting' || !!user.settings.fasting?.enabled)
+  // the fasting and insulin cards only exist while their feature is on: no row for a card that cannot show
+  const listed = order.filter((id) => optionalCardOn(id, user.settings))
   const name = (id: TodayId) => t(`today.custom.card.${id}` as MessageKey)
 
   function save(next: { order: TodayCard[]; hidden: TodayId[] } | null) {

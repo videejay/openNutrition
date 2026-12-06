@@ -12,6 +12,7 @@ import { history, listMeasurements } from '../analytics/service'
 import { training } from './opengym'
 import { liftTrends, proteinFeedings } from '@/lib/training'
 import { DRINKS_SLOT } from '../diary/service'
+import { DEVICE_SCOPE } from '../account/deviceCode'
 
 export const SCOPES = {
   'summary:read': 'Daily nutrition totals, protein meals per day, body weight and your fasting timer (start and goal only; no individual foods, no photos)',
@@ -85,7 +86,8 @@ export async function redeemPairCode(db: Db, input: z.infer<typeof redeemSchema>
   if (!/^[A-Z0-9]{6,12}$/.test(code)) throw bad()
   const hash = sha256(code)
   const found = await repos(db).integration.pairCode(hash)
-  if (!found || found.usedAt || found.expiresAt <= now) throw bad()
+  // a sign-in code for a device is never an app token
+  if (!found || found.usedAt || found.expiresAt <= now || found.scopes.includes(DEVICE_SCOPE)) throw bad()
   const asked = input.scopes ?? found.scopes
   if (!asked.length || asked.some((s) => !found.scopes.includes(s))) throw new HttpError(400, 'invalid_scope', 'This code does not allow these scopes')
   if (!(await repos(db).integration.claimPairCode(found.id, now))) throw bad()

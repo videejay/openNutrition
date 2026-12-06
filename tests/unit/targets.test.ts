@@ -48,3 +48,17 @@ describe('suggestTargets', () => {
     expect(suggestTargets({ ...base, calcAs: 'female' }, 2026).bmr).toBe(suggestTargets(base, 2026).bmr)
   })
 })
+
+describe('a measured resting energy (#8)', () => {
+  const base = { goal: 'maintain' as const, sex: 'male' as const, birthYear: 1996, heightCm: 180, weightKg: 80, everyday: 'mixed' as const, trainingDays: 3 }
+  it('replaces the formula, and everything else builds on it', () => {
+    const formula = suggestTargets(base, 2026)
+    const measured = suggestTargets({ ...base, restingKcal: 2000 }, 2026)
+    expect(formula.bmr).not.toBe(2000)
+    expect(measured.bmr).toBe(2000)
+    expect(measured.tdee).toBe(Math.round(2000 * (1.4 + 0.15)))
+  })
+  it('without one, nothing changes', () => {
+    expect(suggestTargets({ ...base, restingKcal: undefined }, 2026)).toEqual(suggestTargets(base, 2026))
+  })
+})

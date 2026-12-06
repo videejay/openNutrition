@@ -34,6 +34,7 @@ export const postgresDialect: Dialect = {
   jsonNum: (doc, ...keys) => sql<number | null>`(${path(doc, keys, true)})::float`,
   jsonIsTrue: (doc, ...keys) => sql<boolean>`(${path(doc, keys, true)})::boolean is true`,
   jsonHas: (doc, key) => sql<boolean>`${doc} ? ${key}`,
+  jsonArrayHas: (doc, value) => sql<boolean>`${doc} @> ${JSON.stringify([value])}::jsonb`,
   jsonMerge: (a, b) => sql`${a} || ${b}`,
 
   ilike: (expr, pattern) => sql<boolean>`${expr} ilike ${pattern}`,

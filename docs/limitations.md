@@ -30,7 +30,7 @@
   recipes until the recipe is saved again.
 - **Moderation** is simple: approve or reject contributions; no edit history or voting.
 - **Charts** are custom SVG with tooltips and table views; no zooming or export.
-- **Languages**: English, German, French, Italian, Spanish and Portuguese. Add one by copying `src/i18n/de.ts`
+- **Languages**: English, German, French, Italian, Spanish, Portuguese and Vietnamese. Add one by copying `src/i18n/de.ts`
   and listing it in `src/i18n/locales.ts`; the compiler and `tests/unit/i18n.test.ts` catch missing keys.
 - **Native apps**: none yet; the PWA installs on Android and iOS.
 - **Name**: "OpenNutrition" is also used by an unrelated open dataset project. Check before publishing under

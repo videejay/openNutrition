@@ -32,6 +32,9 @@ export function smartDigits(v: number): number {
   return 3
 }
 
+/** US fluid ounce in ml */
+export const FL_OZ_ML = 29.5735295625
+
 export function makeFormat(p: Prefs) {
   const num = (v: number, digits?: number) => numberFormat(p.locale, digits ?? smartDigits(v)).format(v)
   const energyValue = (kcal: number) => (p.energyUnit === 'kj' ? kcalToKj(kcal) : kcal)
@@ -48,9 +51,27 @@ export function makeFormat(p: Prefs) {
       return `${num(v)} ${unit}`
     },
     grams(g: number, unit: 'g' | 'ml' = 'g') {
-      if (p.unitSystem === 'imperial') return unit === 'g' ? `${num(g / 28.349523125, 1)} oz` : `${num(g / 29.5735295625, 1)} fl oz`
+      if (p.unitSystem === 'imperial') return unit === 'g' ? `${num(g / 28.349523125, 1)} oz` : `${num(g / FL_OZ_ML, 1)} fl oz`
       return `${num(g, g < 10 ? 1 : 0)} ${unit}`
     },
+    /** A drink amount: ml or litres, fl oz with Imperial (stored in ml either way). */
+    volume(ml: number) {
+      if (p.unitSystem === 'imperial') {
+        const oz = ml / FL_OZ_ML
+        return `${num(oz, oz < 10 ? 1 : 0)} fl oz`
+      }
+      return ml >= 1000 ? `${num(ml / 1000, ml % 1000 === 0 ? 0 : ml % 100 === 0 ? 1 : 2)} l` : `${num(Math.round(ml), 0)} ml`
+    },
+    /** A day's drinks or the water goal: litres, or whole fl oz with Imperial. */
+    litres(ml: number, digits = 1) {
+      return p.unitSystem === 'imperial' ? `${num(Math.round(ml / FL_OZ_ML), 0)} fl oz` : `${num(ml / 1000, digits)} l`
+    },
+    /** the unit drinks are typed in, and the step between the two quick glasses */
+    volumeUnit: p.unitSystem === 'imperial' ? 'fl oz' : 'ml',
+    toMl: (v: number) => (p.unitSystem === 'imperial' ? v * FL_OZ_ML : v),
+    fromMl: (ml: number) => (p.unitSystem === 'imperial' ? Math.round(ml / FL_OZ_ML) : ml),
+    /** the two one-tap glasses: 250 and 500 ml, or 8 and 16 fl oz */
+    glasses: (p.unitSystem === 'imperial' ? [Math.round(8 * FL_OZ_ML), Math.round(16 * FL_OZ_ML)] : [250, 500]) as [number, number],
     // always one decimal, so 80.0 and 79.4 line up in a list
     weight: (kg: number) => (p.unitSystem === 'imperial' ? `${numberFormat(p.locale, 1, 1).format(kgToLb(kg))} lb` : `${numberFormat(p.locale, 1, 1).format(kg)} kg`),
     weightValue: (kg: number) => (p.unitSystem === 'imperial' ? kgToLb(kg) : kg),

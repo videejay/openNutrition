@@ -192,12 +192,17 @@ export async function waterTick(db: Db, now = new Date()): Promise<number> {
     const drank = Math.round(drinks.reduce((a, e) => a + waterMl(e), 0))
     if (!waterReminderDue({ minutes: local.minutes, from: r.from, to: r.to, everyMin: r.everyMin, goalMl: goal, drankMl: drank, lastSentMs: lastSent.get(u.id) ?? null, nowMs: now.getTime() })) continue
     const t = translator(u.locale)
+    // litres, or fl oz with Imperial; the one-tap glass is 250 ml or 8 fl oz
+    const oz = u.unitSystem === 'imperial'
+    const glass = oz ? 237 : 250
+    const vol = (ml: number) => (oz ? `${Math.round(ml / 29.5735295625)} fl oz` : `${(ml / 1000).toFixed(1)} l`)
+    const glassText = oz ? '8 fl oz' : '250 ml'
     const sent = await sendTo(db, u.id, {
       title: t('push.water.title'),
-      body: t('push.water.body', { drank: (drank / 1000).toFixed(1), goal: (goal / 1000).toFixed(1) }),
+      body: t('push.water.body', { drank: vol(drank), goal: vol(goal) }),
       tag: 'water',
       url: '/',
-      drink: { ml: 250, name: t('drinks.kind.water'), label: t('push.water.action'), date: local.date, attribution: t('drinks.attribution'), done: t('push.water.done'), doneBody: t('push.water.doneBody', { drank: ((drank + 250) / 1000).toFixed(1), goal: (goal / 1000).toFixed(1) }) },
+      drink: { ml: glass, name: t('drinks.kind.water'), label: t('push.water.action', { glass: glassText }), date: local.date, attribution: t('drinks.attribution'), done: t('push.water.done', { glass: glassText }), doneBody: t('push.water.doneBody', { drank: vol(drank + glass), goal: vol(goal) }) },
     }, { now })
     lastSent.set(u.id, now.getTime())
     if (sent) reminded++

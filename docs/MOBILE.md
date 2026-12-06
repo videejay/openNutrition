@@ -50,7 +50,8 @@ your server in the app; offline it shows its own "server not answering" screen. 
 **native barcode scanner**, **Apple Health** (the day's energy, macros and water written as dietary
 samples, behind a switch, nothing read), **supplement reminders as local notifications** and haptics; the same
 pages in a browser are unchanged. Passkeys are not available in the app (a web view only allows them for the
-app's own domains), so it signs in with your password.
+app's own domains), so it signs in with your password, or with a one-time code: on a signed-in device open
+Settings, Account, Sign in on another device, then tap "Sign in with a code" in the app.
 
 ```bash
 cd mobile && npm ci && npm run build:mobile   # shell into www/, then cap sync ios (pod install runs on a Mac)

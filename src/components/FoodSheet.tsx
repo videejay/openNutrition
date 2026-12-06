@@ -1,6 +1,7 @@
 'use client'
 // Choose an amount for a food, see the nutrition for exactly that amount, and log it.
 // Used for new entries, editing entries, recipes and barcode results.
+import Link from 'next/link'
 import { useMemo, useState, type ReactNode } from 'react'
 import { nutrientsFor, type NutritionBasis, type Serving } from '@/lib/nutrients/calc'
 import { ConversionError } from '@/lib/nutrients/units'
@@ -31,6 +32,7 @@ export interface SheetFood {
   scores?: { nutriscore?: string; nova?: number; allergens?: string[]; traces?: string[] }
   names?: Partial<Record<string, string>>
   status?: string
+  createdBy?: string | null
   completeness?: number
   ingredientsText?: string | null
   /** the portion logged last time: the sheet starts there */
@@ -61,6 +63,7 @@ export function sheetFoodFromFood(f: Food): SheetFood {
     scores: f.scores,
     names: f.names,
     status: f.status,
+    createdBy: f.createdBy ?? null,
     completeness: f.completeness,
     ingredientsText: f.ingredientsText,
     last: f.last ? { amount: f.last.amount, unit: f.last.unit } : null,
@@ -306,6 +309,7 @@ function FoodForm({ onClose, food, date, meal, entry, sourceKind = 'search', fav
       {food.status === 'pending' && <div className="banner info"><Icon name="info" /><span>{t('food.pending')}</span></div>}
       {noData && <div className="banner"><Icon name="warning" /><span>{t('food.noNutrition')}</span></div>}
       {food.qualityFlags?.includes('energy_inconsistent') && <div className="banner"><Icon name="warning" /><span>{t('food.energyInconsistent')}</span></div>}
+      {food.qualityFlags?.includes('implausible') && <div className="banner"><Icon name="warning" /><span>{t('food.implausible')}</span></div>}
 
       {/* amount: stepper, unit, one-tap amounts */}
       <div className="fs-amount">
@@ -406,6 +410,9 @@ function FoodForm({ onClose, food, date, meal, entry, sourceKind = 'search', fav
               </>
             )}
           </p>
+          {food.source === 'user' && food.foodId && (food.createdBy === user.id || user.role === 'admin') && (
+            <Link className="btn plain mt-2" href={`/contribute?edit=${food.foodId}`}><Icon name="pencil" /> {t('contribute.edit')}</Link>
+          )}
         </div>
       </details>
       {footer}

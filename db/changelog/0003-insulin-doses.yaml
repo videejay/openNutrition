@@ -1,0 +1,78 @@
+# The insulin log (optional feature, settings.insulin): one row per dose, the person's own.
+databaseChangeLog:
+  - changeSet:
+      id: '0003-insulin-doses'
+      author: opennutrition
+      preConditions:
+        - onFail: MARK_RAN
+        - onSqlOutput: IGNORE
+        - not:
+            - tableExists:
+                tableName: insulin_doses
+      changes:
+        - createTable:
+            tableName: insulin_doses
+            columns:
+              - column:
+                  name: id
+                  type: '${uuid}'
+                  defaultValueComputed: '${uuid_default}'
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: insulin_doses_pkey
+              - column:
+                  name: user_id
+                  type: '${uuid}'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: date
+                  type: DATE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: taken_at
+                  type: '${tstz}'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: units
+                  type: '${real}'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: kind
+                  type: '${key_text}'
+                  constraints:
+                    nullable: false
+              - column:
+                  name: insulin
+                  type: '${text}'
+              - column:
+                  name: glucose
+                  type: '${real}'
+              - column:
+                  name: note
+                  type: '${text}'
+              - column:
+                  name: created_at
+                  type: '${tstz}'
+                  defaultValueComputed: '${now}'
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: insulin_doses
+            indexName: insulin_doses_user_date_idx
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: date
+        - addForeignKeyConstraint:
+            constraintName: insulin_doses_user_id_users_id_fk
+            baseTableName: insulin_doses
+            baseColumnNames: user_id
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: CASCADE
+            onUpdate: NO ACTION

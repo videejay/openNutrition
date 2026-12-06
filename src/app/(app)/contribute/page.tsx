@@ -1,13 +1,13 @@
 'use client'
 // Contribute a missing product from its nutrition label. Empty fields stay unknown.
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '@/components/AppProvider'
 import { defaultMeal } from '@/components/AddSheet'
 import { FoodSheet, sheetFoodFromFood, type SheetFood } from '@/components/FoodSheet'
 import Icon from '@/components/Icon'
-import { Header, NumberInput, Segmented } from '@/components/ui'
-import { api, ApiError, useApi } from '@/lib/client/api'
+import { Header, NumberInput, Segmented, toast, errorText } from '@/components/ui'
+import { api, ApiError, invalidate, useApi } from '@/lib/client/api'
 import { localISO } from '@/lib/client/format'
 import type { Food } from '@/lib/client/types'
 import type { MessageKey } from '@/i18n'
@@ -35,6 +35,8 @@ export default function ContributePage() {
   const [brand, setBrand] = useState('')
   const [barcode, setBarcode] = useState(params.get('barcode') ?? '')
   const [basis, setBasis] = useState<'g' | 'ml'>('g')
+  // labels often only state values for one serving (30 g): typed as printed, turned into per 100 on save
+  const [per, setPer] = useState<'100' | 'serving'>('100')
   const [vals, setVals] = useState<Record<string, number | null>>({})
   const [servingLabel, setServingLabel] = useState('')
   const [servingSize, setServingSize] = useState<number | null>(null)
@@ -42,6 +44,46 @@ export default function ContributePage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState<SheetFood | null>(null)
+  // ?edit=<id>: the same form, filled with a product you added (Discord: "delete or edit custom foods")
+  const editId = params.get('edit')
+  const existing = useApi<{ food: Food }>(editId ? `/api/v1/foods/${editId}` : null)
+  const [filled, setFilled] = useState(!editId)
+  useEffect(() => {
+    const f = existing.data?.food
+    if (!f || filled) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the form is filled once, after the load
+    setFilled(true)
+    setName(f.name)
+    setBrand(f.brand ?? '')
+    setBarcode(f.barcode ?? '')
+    if (f.basisUnit === 'g' || f.basisUnit === 'ml') setBasis(f.basisUnit)
+    const v: Record<string, number | null> = {}
+    for (const fld of FIELDS) {
+      const n = fld.key === 'salt' ? (f.nutrients.sodium !== undefined ? (f.nutrients.sodium / 1000) * 2.5 : undefined) : f.nutrients[fld.key as keyof typeof f.nutrients]
+      v[fld.key] = n === undefined ? null : fld.key === 'energy' && user.energyUnit === 'kj' ? Math.round(n * 4.184) : Math.round(n * 100) / 100
+    }
+    setVals(v)
+    const s = f.servings?.[0]
+    if (s && s.unit !== 'serving') {
+      setServingLabel(s.label)
+      setServingSize(s.quantity)
+    }
+    setPkg(f.packageQuantity ?? null)
+  }, [existing.data, filled, user.energyUnit])
+  async function remove() {
+    if (!editId || !window.confirm(t('common.confirmDelete'))) return
+    setBusy(true)
+    try {
+      await api(`/api/v1/foods/${editId}`, { method: 'DELETE' })
+      invalidate('/api/v1/foods', '/api/v1/favourites')
+      toast(t('common.deleted'))
+      router.back()
+    } catch (e) {
+      toast(errorText(e, t), true)
+    } finally {
+      setBusy(false)
+    }
+  }
   // read the label from a photo: the model copies the table, the person checks it
   const ai = useApi<{ enabled: boolean; consentRequired: boolean }>('/api/v1/ai/status')
   const [reading, setReading] = useState(false)
@@ -60,6 +102,7 @@ export default function ContributePage() {
         next[f.key] = v === undefined ? null : Math.round(v * 10) / 10
       }
       setVals(next)
+      setPer('100')
       setBasis(label.basisUnit)
       if (!name.trim() && label.name) setName(label.name)
       if (!brand.trim() && label.brand) setBrand(label.brand)
@@ -78,15 +121,18 @@ export default function ContributePage() {
     setBusy(true)
     setError(null)
     const nutrients: Record<string, number> = {}
+    const k = per === 'serving' && servingSize ? 100 / servingSize : 1
     for (const f of FIELDS) {
-      const v = vals[f.key]
-      if (v === null || v === undefined) continue
+      const raw = vals[f.key]
+      if (raw === null || raw === undefined) continue
+      const v = raw * k
       if (f.key === 'salt') nutrients.sodium = (v / 2.5) * 1000
       else if (f.key === 'energy') nutrients.energy = kj ? v / 4.184 : v
       else nutrients[f.key] = v
     }
     try {
-      const r = await api<{ food: Food }>('/api/v1/foods', {
+      const r = await api<{ food: Food }>(editId ? `/api/v1/foods/${editId}` : '/api/v1/foods', {
+        method: editId ? 'PUT' : 'POST',
         body: {
           name: name.trim(),
           brand: brand.trim() || null,
@@ -97,7 +143,11 @@ export default function ContributePage() {
           packageQuantity: pkg,
         },
       })
-      setCreated(sheetFoodFromFood(r.food))
+      if (editId) {
+        invalidate('/api/v1/foods', '/api/v1/favourites')
+        toast(t('common.saved'))
+        router.back()
+      } else setCreated(sheetFoodFromFood(r.food))
     } catch (err) {
       const ae = err as ApiError
       setError(ae.code === 'barcode_exists' ? t('contribute.exists') : ae.offline ? t('common.offline') : ae.message)
@@ -108,7 +158,7 @@ export default function ContributePage() {
 
   return (
     <>
-      <Header title={t('contribute.title')} back={{ label: t('common.back'), to: '/' }} />
+      <Header title={editId ? t('contribute.editTitle') : t('contribute.title')} back={{ label: t('common.back'), to: '/' }} />
       <p className="small muted mb-4">{t('contribute.hint')}</p>
       {ai.data?.enabled && !ai.data.consentRequired && (
         <section className="card">
@@ -138,10 +188,23 @@ export default function ContributePage() {
         <div className="card">
           <h2 className="flex items-center justify-between gap-3">
             <span>{t('contribute.basis')}</span>
-            <span style={{ width: 150 }}>
-              <Segmented value={basis} onChange={setBasis} options={[{ value: 'g', label: '100 g' }, { value: 'ml', label: '100 ml' }]} />
+            <span style={{ width: 200 }}>
+              <Segmented label={t('contribute.basis')} value={per} onChange={setPer} options={[{ value: '100', label: `100 ${basis}` }, { value: 'serving', label: t('contribute.perServing') }]} />
             </span>
           </h2>
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <span className="small muted">{t('contribute.unit')}</span>
+            <span style={{ width: 120 }}>
+              <Segmented label={t('contribute.unit')} value={basis} onChange={setBasis} options={[{ value: 'g', label: 'g' }, { value: 'ml', label: 'ml' }]} />
+            </span>
+          </div>
+          {per === 'serving' && (
+            <div className="mb-3">
+              <label className="lbl" htmlFor="c-ss1">{t('contribute.servingSize')} ({basis})</label>
+              <NumberInput id="c-ss1" className="field on2" value={servingSize} onChange={setServingSize} />
+              <p className="small muted mt-1">{t('contribute.perServingHint')}</p>
+            </div>
+          )}
           <div className="form-grid">
             {FIELDS.map((f) => (
               <div key={f.key}>
@@ -171,8 +234,9 @@ export default function ContributePage() {
         </div>
         {error && <div className="banner bad" role="alert"><Icon name="warning" /><span>{error}</span></div>}
         <p className="small muted mb-3">{t('contribute.review')}</p>
-        <button className="btn primary" disabled={busy || !name.trim() || vals.energy === null || vals.energy === undefined}>{busy ? t('common.loading') : t('contribute.submit')}</button>
+        <button className="btn primary" disabled={busy || !name.trim() || vals.energy === null || vals.energy === undefined || (per === 'serving' && !servingSize) || !filled}>{busy ? t('common.loading') : t('contribute.submit')}</button>
       </form>
+      {editId && <button className="btn danger mt-2" onClick={remove} disabled={busy || !filled}><Icon name="trash" /> {t('common.delete')}</button>}
       <FoodSheet open={!!created} onClose={() => { setCreated(null); router.back() }} food={created} date={date} meal={meal} sourceKind={barcode ? 'barcode' : 'search'} />
     </>
   )

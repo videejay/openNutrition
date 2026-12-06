@@ -14,6 +14,7 @@ import path from 'node:path'
 import { drizzle as drizzlePostgres, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import * as schema from './schema'
 import type { MigrationClient } from './migrate/types'
+import { safeDatabaseUrl } from './url'
 
 export type Db = PostgresJsDatabase<typeof schema>
 
@@ -74,7 +75,7 @@ export async function createDb(url: string, opts: MigrateOpts = {}): Promise<DbH
   }
 
   const postgres = (await import('postgres')).default
-  const client = postgres(url, { max: Number(process.env.DATABASE_POOL_MAX ?? 10), onnotice: () => {} })
+  const client = postgres(safeDatabaseUrl(url), { max: Number(process.env.DATABASE_POOL_MAX ?? 10), onnotice: () => {} })
   const db = drizzlePostgres(client, { schema })
   if (opts.migrate || opts.finishLegacy) {
     const { postgresJsClient } = await import('./migrate/clients')

@@ -20,7 +20,7 @@ src/modules/    The domain, one folder per area (diary, foods, supplements, chec
                 services with the rules, used by the API routes
 src/components/ Shared UI (sheets, rows, rings, the tab bar)
 src/lib/        Pure helpers used by both sides (units, dates, the maths behind targets)
-src/i18n/       English, German, French, Italian, Spanish and Portuguese
+src/i18n/       English, German, French, Italian, Spanish, Portuguese and Vietnamese
 src/server/     Sessions, passwords, request helpers, rate limits, idempotency
 src/db/         Drizzle schema, the database drivers and dialects (PostgreSQL, PGlite, MariaDB)
 src/repos/      Every query of the app, by area; services call these
@@ -52,7 +52,7 @@ npm run build && npm run test:e2e   # the Playwright flows run against a product
 - **Numbers stay honest.** Unknown is not zero: a missing value stays missing, a partial total shows as
   "≥ x", an estimate is flagged. Any change to how a target or a total is calculated comes with a test.
 - **Logging stays fast.** The e2e suite counts taps for the common paths. If your change adds one, say why.
-- **Every text in every language.** New strings go into all six files in `src/i18n/`. Write for people, in
+- **Every text in every language.** New strings go into all seven files in `src/i18n/`. Write for people, in
   plain sentences, no em dashes. If you can't translate, put the English text in and say so in the pull
   request.
 - **Both themes, both platforms.** Check what you touched in the dark and the light theme, and remember that

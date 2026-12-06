@@ -12,7 +12,7 @@ import type { User } from '@/server/session'
 import { LICENSES } from '../sources/licenses'
 import { barcodeProviders, searchProvider } from '../sources/registry'
 import { ProviderError, type NormalizedFood } from '../sources/types'
-import { englishFor } from './terms'
+import { englishFor, vietnameseTokens } from './terms'
 import { dedupeKey, searchKey } from './text'
 
 export type Food = typeof foods.$inferSelect
@@ -148,7 +148,8 @@ export async function searchFoods(db: Db, userId: string, input: SearchInput, lo
     category: input.category,
     mine: input.mine,
     locale,
-    englishFor,
+    englishFor: (word) => englishFor(word, locale),
+    vietnameseTokens,
   })
 }
 
@@ -347,6 +348,55 @@ export async function contributeFood(db: Db, user: User, input: z.infer<typeof c
   })
   if (bc) await repos(db).foods.addBarcodes(allBarcodeKeys(bc).map((b) => ({ barcode: b, foodId: row.id })))
   return row
+}
+
+async function ownFood(db: Db, user: User, id: string) {
+  if (!z.uuid().safeParse(id).success) throw new HttpError(404, 'not_found', 'No food of yours with this id')
+  const f = await repos(db).foods.userFood(id)
+  if (!f || (f.createdBy !== user.id && user.role !== 'admin')) throw new HttpError(404, 'not_found', 'No food of yours with this id')
+  return f
+}
+
+/** Change a product you added. Others see the change after review again, unless an admin made it. */
+export async function updateContribution(db: Db, user: User, id: string, input: z.infer<typeof contributionSchema>): Promise<Food> {
+  const before = await ownFood(db, user, id)
+  let bc = null
+  if (input.barcode) {
+    bc = normalizeBarcode(input.barcode)
+    if (!bc) throw new HttpError(400, 'invalid_barcode', 'That barcode is not a valid EAN/UPC code')
+    const existing = await localBarcode(db, user.id, allBarcodeKeys(bc))
+    if (existing && existing.id !== id) throw new HttpError(409, 'barcode_exists', 'A product with this barcode already exists', { foodId: existing.id })
+  }
+  const nutrients = cleanNutrients(input.nutrients)
+  if (nutrients.energy === undefined) throw new HttpError(400, 'energy_required', 'Energy (kcal) is required')
+  const servings = input.servings.map((s, i) => ({ id: `s${i + 1}`, ...s }))
+  const row = await repos(db).foods.updateReturning(id, {
+      name: input.name,
+      brand: input.brand ?? null,
+      category: input.category ?? null,
+      barcode: bc?.canonical ?? null,
+      basisUnit: input.basisUnit,
+      nutrients,
+      density: input.density ?? null,
+      servings,
+      defaultServingId: servings[0]?.id ?? null,
+      packageQuantity: input.packageQuantity ?? null,
+      packageUnit: input.packageQuantity ? input.basisUnit : null,
+      ingredientsText: input.ingredientsText ?? before.ingredientsText,
+      completeness: completeness(nutrients),
+      qualityFlags: energyLooksInconsistent(nutrients) ? ['energy_inconsistent'] : [],
+      status: user.role === 'admin' ? before.status : 'pending',
+      searchText: searchKey(input.name, input.brand),
+  })
+  await repos(db).foods.removeBarcodes(id)
+  if (bc) await repos(db).foods.addBarcodes(allBarcodeKeys(bc).map((b) => ({ barcode: b, foodId: id })))
+  return row
+}
+
+/** Delete a product you added. Diary entries keep their own copy of the values, so no day changes. */
+export async function deleteContribution(db: Db, user: User, id: string) {
+  await ownFood(db, user, id)
+  await repos(db).foods.remove(id)
 }
 
 export async function pendingContributions(db: Db) {

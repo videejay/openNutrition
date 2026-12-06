@@ -2,8 +2,9 @@
 // Enter a supplement from its label. The user says what each amount means: the nutrient
 // itself, the weight of a chemical form, or another ingredient. Compound weights are turned
 // into elemental amounts only for exactly defined forms (server side, marked "calculated").
-import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { uuid } from '@/lib/client/uuid'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { useApp } from '@/components/AppProvider'
 import Icon from '@/components/Icon'
 import { Header, NumberInput, toast, errorText } from '@/components/ui'
@@ -11,6 +12,7 @@ import { api, invalidate, useApi } from '@/lib/client/api'
 import { NUTRIENTS } from '@/lib/nutrients/registry'
 import { elementalFromCompoundPreview } from '@/components/compoundPreview'
 import type { MessageKey } from '@/i18n'
+import type { Supplement } from '@/lib/client/types'
 
 interface IngRow {
   key: string
@@ -33,12 +35,16 @@ const CATS = ['creatine', 'protein', 'preworkout', 'electrolyte', 'vitamin', 'mi
 const FORMS = ['powder', 'capsule', 'tablet', 'softgel', 'liquid', 'gummy', 'other'] as const
 const UNITS = ['g', 'mg', 'µg', 'IU', 'kcal']
 
-const blank = (): IngRow => ({ key: crypto.randomUUID(), name: '', amount: null, unit: 'mg', amountBasis: 'nutrient', nutrientCode: '', compoundId: '' })
+const blank = (): IngRow => ({ key: uuid(), name: '', amount: null, unit: 'mg', amountBasis: 'nutrient', nutrientCode: '', compoundId: '' })
 
 export default function NewSupplementPage() {
   const { t, fmt } = useApp()
   const router = useRouter()
   const compounds = useApi<{ items: Compound[] }>('/api/v1/supplements/compounds')
+  // ?edit=<id>: the same form, filled with one of your own supplements (#16)
+  const editId = useSearchParams().get('edit')
+  const existing = useApi<{ supplement: Supplement }>(editId ? `/api/v1/supplements/${editId}` : null)
+  const [filled, setFilled] = useState(false)
   const [brand, setBrand] = useState('')
   const [name, setName] = useState('')
   const [category, setCategory] = useState<(typeof CATS)[number]>('other')
@@ -49,12 +55,58 @@ export default function NewSupplementPage() {
   const [barcode, setBarcode] = useState('')
   const [ings, setIngs] = useState<IngRow[]>([blank()])
   const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    const e = existing.data?.supplement
+    if (!e || filled || !compounds.data) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the form is filled once, after both loads
+    setFilled(true)
+    setBrand(e.brand ?? '')
+    setName(e.name)
+    if ((CATS as readonly string[]).includes(e.category)) setCategory(e.category as (typeof CATS)[number])
+    if ((FORMS as readonly string[]).includes(e.form)) setForm(e.form as (typeof FORMS)[number])
+    setServingQty(e.servingQuantity)
+    setServingUnit(e.servingUnit)
+    setServingWeight(e.servingWeightG)
+    setBarcode(e.barcode ?? '')
+    setIngs(
+      e.ingredients.length
+        ? e.ingredients.map((i) => ({
+            key: uuid(),
+            name: i.name,
+            amount: i.amount,
+            unit: i.unit ?? 'mg',
+            amountBasis: i.amountBasis,
+            nutrientCode: i.amountBasis === 'nutrient' ? (i.nutrientCode ?? '') : '',
+            // the server keeps a chemical form by its name
+            compoundId: i.amountBasis === 'compound' ? (compounds.data?.items.find((c) => c.name === i.form)?.id ?? '') : '',
+          }))
+        : [blank()],
+    )
+  }, [existing.data, compounds.data, filled])
+
+  async function remove() {
+    if (!editId || !window.confirm(t('common.confirmDelete'))) return
+    setBusy(true)
+    try {
+      await api(`/api/v1/supplements/${editId}`, { method: 'DELETE' })
+      invalidate('/api/v1/supplements')
+      invalidate('/api/v1/stack')
+      toast(t('common.deleted'))
+      router.replace('/supplements')
+    } catch (e) {
+      toast(errorText(e, t), true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const set = (key: string, patch: Partial<IngRow>) => setIngs((s) => s.map((x) => (x.key === key ? { ...x, ...patch } : x)))
 
   async function save() {
     setBusy(true)
     try {
-      const r = await api<{ supplement: { id: string } }>('/api/v1/supplements', {
+      const r = await api<{ supplement: { id: string } }>(editId ? `/api/v1/supplements/${editId}` : '/api/v1/supplements', {
+        method: editId ? 'PUT' : 'POST',
         body: {
           brand: brand.trim() || null,
           name: name.trim(),
@@ -77,6 +129,7 @@ export default function NewSupplementPage() {
         },
       })
       invalidate('/api/v1/supplements')
+      invalidate('/api/v1/stack')
       toast(t('common.saved'))
       router.replace(`/supplements?product=${r.supplement.id}`)
     } catch (e) {
@@ -88,7 +141,7 @@ export default function NewSupplementPage() {
 
   return (
     <>
-      <Header title={t('supp.addOwn')} back={{ label: t('common.back'), to: '/supplements' }} />
+      <Header title={editId ? t('supp.editOwn') : t('supp.addOwn')} back={{ label: t('common.back'), to: '/supplements' }} />
       <div className="banner info"><Icon name="info" /><span>{t('supp.labelNote')}</span></div>
       <div className="card">
         <div className="form-grid">
@@ -175,7 +228,8 @@ export default function NewSupplementPage() {
       })}
       <button className="btn plain mb-3" onClick={() => setIngs((s) => [...s, blank()])}><Icon name="plusCircle" /> {t('supp.addIngredient')}</button>
       <p className="small muted mb-3">{t('supp.noMedical')}</p>
-      <button className="btn primary" onClick={save} disabled={busy || !name.trim() || !servingQty}>{t('common.save')}</button>
+      <button className="btn primary" onClick={save} disabled={busy || !name.trim() || !servingQty || (!!editId && !filled)}>{t('common.save')}</button>
+      {editId && <button className="btn danger mt-2" onClick={remove} disabled={busy || !filled}><Icon name="trash" /> {t('common.delete')}</button>}
     </>
   )
 }

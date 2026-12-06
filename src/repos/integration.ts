@@ -1,6 +1,9 @@
 // Linked apps: personal access tokens, pairing codes, the openGym link and what they read.
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, not, or } from 'drizzle-orm'
 import type { RepoCtx } from '.'
+
+/** the scope that marks a pair_codes row as a sign-in code for another device */
+export const DEVICE_SCOPE = 'device:login'
 
 type Tables = typeof import('@/db/schema')
 type NewLink = Tables['opengymLinks']['$inferInsert']
@@ -11,6 +14,8 @@ export function integrationRepo({ db, dialect, t }: RepoCtx) {
   const og = t.opengymLinks
   const bw = t.bodyWeights
   const d = t.diaryEntries
+  /** rows that are device sign-in codes */
+  const isDevice = () => dialect.jsonArrayHas(pc.scopes, DEVICE_SCOPE)
   return {
     // ------------------------------------------------------------------ tokens --
     async createToken(v: { userId: string; name: string; tokenHash: string; hint: string; scopes: string[] }) {
@@ -24,9 +29,11 @@ export function integrationRepo({ db, dialect, t }: RepoCtx) {
     },
 
     // ------------------------------------------------------------- pairing codes --
-    /** Drops expired codes and this person's unused ones. */
+    // pair_codes also holds the sign-in codes for another device (account/deviceCode.ts), told apart
+    // by their scope; the pairing functions below never touch those.
+    /** Drops expired pairing codes and this person's unused ones. */
     async prunePairCodes(userId: string, now: Date) {
-      await db.delete(pc).where(or(lt(pc.expiresAt, now), and(eq(pc.userId, userId), isNull(pc.usedAt))))
+      await db.delete(pc).where(and(not(isDevice()), or(lt(pc.expiresAt, now), and(eq(pc.userId, userId), isNull(pc.usedAt)))))
     },
     /** false when the code hash is taken */
     addPairCode: (v: { userId: string; codeHash: string; scopes: string[]; expiresAt: Date }) => dialect.claim(db, pc, v),
@@ -42,8 +49,19 @@ export function integrationRepo({ db, dialect, t }: RepoCtx) {
       await db.update(pc).set({ tokenId }).where(eq(pc.id, id))
     },
     async latestPairCode(userId: string) {
-      const [r] = await db.select({ usedAt: pc.usedAt, expiresAt: pc.expiresAt }).from(pc).where(eq(pc.userId, userId)).orderBy(desc(pc.createdAt)).limit(1)
+      const [r] = await db.select({ usedAt: pc.usedAt, expiresAt: pc.expiresAt }).from(pc).where(and(eq(pc.userId, userId), not(isDevice()))).orderBy(desc(pc.createdAt)).limit(1)
       return r ?? null
+    },
+
+    // ----------------------------------------------------- device sign-in codes --
+    /** Drops this person's device codes and every expired one. */
+    async dropDeviceCodes(userId: string, now: Date) {
+      await db.delete(pc).where(and(isDevice(), or(eq(pc.userId, userId), lt(pc.expiresAt, now))))
+    },
+    /** Uses a device code up and says whose it is; null when it is wrong, used or expired. */
+    async claimDeviceCode(codeHash: string, now: Date): Promise<string | null> {
+      const [r] = await dialect.updateReturning(db, pc, { usedAt: now }, and(eq(pc.codeHash, codeHash), isDevice(), isNull(pc.usedAt), gt(pc.expiresAt, now)))
+      return r?.userId ?? null
     },
 
     // ------------------------------------------------------------- what they read --

@@ -151,3 +151,32 @@ describe('NIH DSLD normalisation', () => {
     expect(c.elementalAmount).toBeNull()
   })
 })
+
+describe('Open Food Facts bulk export with nutrition.input_sets (#34)', () => {
+  const base = { code: '5391500000000', product_name: 'Soup', nutriments: {}, quantity: '400 g' }
+  it('reads the label set, per 100 g, with mg and µg turned into grams', () => {
+    const f = normalizeOffProduct({
+      ...base,
+      nutrition: {
+        input_sets: [
+          { source: 'estimate', preparation: 'as_sold', per: '100g', nutrients: { 'energy-kcal': { value: 999, unit: 'kcal' } } },
+          { source: 'packaging', preparation: 'as_sold', per: '100g', nutrients: { 'energy-kcal': { value: 16, unit: 'kcal' }, proteins: { value: 1.0, unit: 'g' }, sodium: { value: 720, unit: 'mg' } } },
+        ],
+        aggregated_set: { per: '100g', nutrients: { fiber: { value: 0.44, unit: 'g', source: 'estimate', modifier: '~' } } },
+      },
+    })!
+    expect(f.nutrients.energy).toBe(16)
+    expect(f.nutrients.protein).toBe(1)
+    expect(Math.round(f.nutrients.sodium!)).toBe(720)
+    expect(f.nutrients.fibre).toBeUndefined()
+    expect(f.qualityFlags).not.toContain('no_nutrition_data')
+  })
+  it('without a label set it still says there is no nutrition data', () => {
+    const f = normalizeOffProduct({ ...base, nutrition: { input_sets: [{ source: 'estimate', per: '100g', nutrients: { 'energy-kcal': { value: 50, unit: 'kcal' } } }] } })!
+    expect(f.qualityFlags).toContain('no_nutrition_data')
+  })
+  it('flags impossible values per 100 g', () => {
+    const f = normalizeOffProduct({ ...base, nutriments: { 'energy-kcal_100g': 1650, proteins_100g: 12 } })!
+    expect(f.qualityFlags).toContain('implausible')
+  })
+})

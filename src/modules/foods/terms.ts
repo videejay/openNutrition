@@ -88,6 +88,18 @@ const ROMANCE: Record<string, string[]> = {
   framboesas: ['raspberries'], mirtilos: ['blueberries'], cerejas: ['cherries'], uvas: ['grapes'], pessego: ['peach'], amendoas: ['almonds'], amendoins: ['peanuts'], azeite: ['oil olive'], oleo: ['oil'],
   acucar: ['sugar'], mel: ['honey'], compota: ['jam'], bolo: ['cake'], bolachas: ['cookies'], agua_: ['water'], cha: ['tea'], sumo: ['juice'], cozido: ['cooked', 'boiled'], cru_: ['raw'], grelhado: ['grilled'],
 }
+// Vietnamese food words -> English. Search keys drop the tone marks and fold đ to d, so many syllables collide
+// ("ca" is cá fish and cà eggplant, "bo" is bò beef and bơ butter/avocado, "dua" is dứa, dừa and dưa);
+// only syllables that stay unambiguous without their marks are listed. Used for Vietnamese searches only,
+// so an English "bun" or a German "mit" is never read as Vietnamese. One deliberate collision: tone-less "sua"
+// means milk (sữa), not jellyfish (sứa); a food diary asks for milk far more often.
+const VI: Record<string, string[]> = {
+  ga: ['chicken'], uc: ['breast'], dui: ['thigh', 'leg'], vit: ['duck'], heo: ['pork'], thit: ['meat'], tom: ['shrimp'], cua: ['crab'], muc: ['squid'], oc: ['snail'], trung: ['egg'],
+  sua: ['milk'], gao: ['rice'], com: ['rice cooked'], bun: ['rice noodles'], mien: ['noodles cellophane'], rau: ['vegetables'], hanh: ['onion'], toi: ['garlic'],
+  gung: ['ginger'], nam: ['mushrooms'], mit: ['jackfruit'], chuoi: ['banana'], tao: ['apple'], cam: ['orange'], xoai: ['mango'], oi: ['guava'], nho: ['grapes'], chanh: ['lemon', 'lime'],
+  nhan: ['longans'], vai: ['litchis'], muoi: ['salt'], duong: ['sugar'], bia: ['beer'], tra: ['tea'], phe: ['coffee'], kem: ['ice cream'],
+}
+
 // keys with a trailing _ repeat a word already listed for another language; the plain key is the one people type
 for (const [k, v] of Object.entries(ROMANCE)) {
   const key = k.replace(/_$/, '').replace(/_/g, ' ')
@@ -103,7 +115,15 @@ for (const [k, v] of Object.entries(ALIAS)) {
 /** "kaese" -> "kase", "muesli" -> "musli": how people type umlauts without the keys. */
 const plain = (w: string) => w.replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u')
 
-/** The English alternatives for one German search word, or none. */
-export function englishFor(token: string): string[] {
+// "thịt gà" is chicken, not "meat" and chicken: English records say "Chicken, breast", without the word meat
+const VI_MEATS = new Set(['ga', 'heo', 'vit'])
+/** Vietnamese search words, with "thịt" (meat) dropped before a meat it names. "thịt" alone stays a search. */
+export function vietnameseTokens(tokens: string[]): string[] {
+  return tokens.filter((t, i) => !(t === 'thit' && VI_MEATS.has(tokens[i + 1] ?? '')))
+}
+
+/** The English alternatives for one search word, or none. `locale` 'vi' adds the Vietnamese words. */
+export function englishFor(token: string, locale?: string): string[] {
+  if (locale === 'vi' && VI[token]) return VI[token]
   return DE[token] ?? DE[plain(token)] ?? []
 }

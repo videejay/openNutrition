@@ -24,6 +24,22 @@ describe('recipe pages', () => {
     expect(parseIngredientLine('200 g de arroz')).toMatchObject({ amount: 200, unit: 'g', food: 'de arroz' })
     expect(parseIngredientLine('Salt and pepper to taste')).toMatchObject({ amount: null, unit: null, food: 'Salt and pepper' })
   })
+  it('understands Vietnamese units, classifiers and number words', () => {
+    // the classifier (quả, tô, ...) is not part of the food's name: the count stays a count
+    expect(parseIngredientLine('2 quả trứng')).toMatchObject({ amount: 2, unit: null, food: 'trứng' })
+    expect(parseIngredientLine('1 tô phở bò')).toMatchObject({ amount: 1, unit: null, food: 'phở bò' })
+    expect(parseIngredientLine('một quả chuối')).toMatchObject({ amount: 1, unit: null, food: 'chuối' })
+    expect(parseIngredientLine('nửa cốc sữa')).toMatchObject({ amount: 0.5, unit: 'cup', food: 'sữa' })
+    expect(parseIngredientLine('2 thìa canh dầu ô liu')).toMatchObject({ amount: 2, unit: 'tbsp', food: 'dầu ô liu' })
+    expect(parseIngredientLine('1 thìa cà phê đường')).toMatchObject({ amount: 1, unit: 'tsp', food: 'đường' })
+    expect(parseIngredientLine('200 g ức gà')).toMatchObject({ amount: 200, unit: 'g', food: 'ức gà' })
+    // a classifier that starts a food's own name stays, and without a count nothing is dropped
+    expect(parseIngredientLine('500 g trái cây')).toMatchObject({ amount: 500, unit: 'g', food: 'trái cây' })
+    expect(parseIngredientLine('2 củ cải')).toMatchObject({ amount: 2, unit: null, food: 'củ cải' })
+    expect(parseIngredientLine('1 củ sen')).toMatchObject({ amount: 1, food: 'củ sen' })
+    expect(parseIngredientLine('trái cây')).toMatchObject({ amount: null, food: 'trái cây' })
+    expect(parseIngredientLine('quả trứng')).toMatchObject({ amount: null, food: 'quả trứng' })
+  })
 })
 
 describe('public fetch guard', () => {

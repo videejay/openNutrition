@@ -124,6 +124,7 @@ export const mysqlDialect: Dialect = {
   // JSON_VALUE turns true into '1': the type tells a boolean from the number 1
   jsonIsTrue: (doc, ...keys) => sql<boolean>`(json_type(json_extract(${doc}, ${jpath(keys)})) = 'BOOLEAN' and json_value(${doc}, ${jpath(keys)}) = '1')`,
   jsonHas: (doc, key) => sql<boolean>`(json_contains_path(${doc}, 'one', ${jpath([key])}) = 1)`,
+  jsonArrayHas: (doc, value) => sql<boolean>`(json_contains(${doc}, ${JSON.stringify(value)}) = 1)`,
   jsonMerge: (a, b) => sql`json_merge_patch(${a}, ${b})`,
 
   // the columns compare byte for byte (utf8mb4_bin, as PostgreSQL does): ilike lowers both sides

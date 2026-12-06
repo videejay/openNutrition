@@ -34,6 +34,11 @@ describe('describe your meal', () => {
     expect(splitMeal('zwei Eier mit Toast\n1,5 dl Milch')).toEqual(['zwei Eier', 'Toast', '1,5 dl Milch'])
     expect(splitMeal('2 œufs et une banane')).toEqual(['2 œufs', 'une banane'])
     expect(splitMeal('200 g de arroz con pollo y una manzana')).toEqual(['200 g de arroz', 'pollo', 'una manzana'])
+    expect(splitMeal('2 quả trứng và 1 quả chuối')).toEqual(['2 quả trứng', '1 quả chuối'])
+    // "com" splits Portuguese ("with") but is unaccented "cơm" (rice) in Vietnamese
+    expect(splitMeal('frango com arroz', 'pt')).toEqual(['frango', 'arroz'])
+    expect(splitMeal('thit kho com trung', 'vi')).toEqual(['thit kho com trung'])
+    expect(splitMeal('cơm tấm với trứng', 'vi')).toEqual(['cơm tấm', 'trứng'])
   })
   it('matches each part to a food with an amount it understands', async () => {
     const r = await call(describeMeal, 'POST', '/x', { cookie: alice.cookie, body: { text: '2 eggs, a banana and 200 g greek yogurt and a moon rock' } })

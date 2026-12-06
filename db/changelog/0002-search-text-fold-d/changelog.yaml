@@ -1,0 +1,17 @@
+# Upstream drizzle migration 0018 (search keys fold "đ" to "d"), as a changeset.
+# PostgreSQL only: the SQL uses translate/normalize/regexp_replace as PostgreSQL has them. On MariaDB
+# new and updated rows get the folded key from the app (src/modules/foods/text.ts); a record stored
+# before keeps its old key until it is written again.
+databaseChangeLog:
+  - changeSet:
+      id: '0002-search-text-fold-d'
+      author: opennutrition
+      dbms: postgresql
+      comment: 'Put the folded name, brand and names in front of search_text for rows with đ/Đ.'
+      changes:
+        - sqlFile:
+            path: search_text_fold_d.postgresql.sql
+            relativeToChangelogFile: true
+            # two UPDATEs ending in ";" (the "--> statement-breakpoint" line between them is a comment)
+            splitStatements: true
+            stripComments: true

@@ -1,5 +1,6 @@
 'use client'
 // Browser-side API client: typed errors, offline detection, a tiny cache with revalidation.
+import { uuid } from '@/lib/client/uuid'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { apiFetch } from './transport'
 import type { NutrientMap } from '@/lib/nutrients/registry'
@@ -53,7 +54,7 @@ export async function api<T = unknown>(path: string, opts: Opts = {}): Promise<T
  * are still waiting (so the order stays right).
  */
 async function queued(method: string, path: string, opts: Opts) {
-  const op = { id: crypto.randomUUID(), method, path, body: opts.body, at: Date.now(), preview: previewFor(method, path, opts.body, opts.hint), label: opts.hint?.name ?? ((opts.body as { custom?: { name?: string }; snapshot?: { name?: string } } | undefined)?.custom?.name ?? (opts.body as { snapshot?: { name?: string } } | undefined)?.snapshot?.name) }
+  const op = { id: uuid(), method, path, body: opts.body, at: Date.now(), preview: previewFor(method, path, opts.body, opts.hint), label: opts.hint?.name ?? ((opts.body as { custom?: { name?: string }; snapshot?: { name?: string } } | undefined)?.custom?.name ?? (opts.body as { snapshot?: { name?: string } } | undefined)?.snapshot?.name) }
   if (path.includes(PENDING) || path.includes(encodeURIComponent(PENDING)) || navigator.onLine === false || pendingOps().length) return enqueue(op)
   try {
     return await send(path, { ...opts, method, key: op.id, timeout: 15000 })

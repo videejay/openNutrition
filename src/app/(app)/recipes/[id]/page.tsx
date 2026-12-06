@@ -1,6 +1,7 @@
 'use client'
 // Recipe editor. Nutrition is computed from the ingredients (live here with the same engine
 // the server uses), never typed in.
+import { uuid } from '@/lib/client/uuid'
 import { useParams, usePathname, useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { useApp } from '@/components/AppProvider'
@@ -78,7 +79,7 @@ function Editor({ recipe }: { recipe: RecipeDto | null }) {
       if (r.servings) setServings(r.servings)
       setSource(r.url)
       const matched = r.ingredients.filter((i) => i.food)
-      setIngs((s) => [...s, ...matched.map((i) => ({ key: crypto.randomUUID(), foodId: i.food!.id, name: i.food!.name, brand: i.food!.brand, basis: sheetFoodFromFood(i.food!).basis, amount: i.amount, unit: i.unit, line: i.line }))])
+      setIngs((s) => [...s, ...matched.map((i) => ({ key: uuid(), foodId: i.food!.id, name: i.food!.name, brand: i.food!.brand, basis: sheetFoodFromFood(i.food!).basis, amount: i.amount, unit: i.unit, line: i.line }))])
       setUnplaced(r.ingredients.filter((i) => !i.food).map((i) => ({ line: i.line, query: i.query })))
       setLink('')
       toast(t('recipe.imported', { n: matched.length, of: r.ingredients.length }))
@@ -102,7 +103,7 @@ function Editor({ recipe }: { recipe: RecipeDto | null }) {
   function add(f: Food) {
     const basis = sheetFoodFromFood(f).basis
     const d = defaultAmount(basis, imperial)
-    setIngs((s) => [...s, { key: crypto.randomUUID(), foodId: f.id, name: f.name, brand: f.brand, basis, amount: d.unit.startsWith('serving') ? 1 : d.amount, unit: d.unit, line: placing?.line }])
+    setIngs((s) => [...s, { key: uuid(), foodId: f.id, name: f.name, brand: f.brand, basis, amount: d.unit.startsWith('serving') ? 1 : d.amount, unit: d.unit, line: placing?.line }])
     if (placing) setUnplaced((u) => u.filter((x) => x !== placing))
     setPicking(false)
     setPlacing(null)
@@ -213,7 +214,7 @@ function Editor({ recipe }: { recipe: RecipeDto | null }) {
 
       <button className="btn primary mb-2" onClick={save} disabled={busy || !name.trim() || !servings || !ings.some((i) => i.amount)}>{t('common.save')}</button>
       {recipe && <button className="btn danger" onClick={remove}><Icon name="trash" /> {t('common.delete')}</button>}
-      <FoodPicker open={picking} onClose={() => { setPicking(false); setPlacing(null) }} onPick={add} initialQuery={placing?.query ?? ''} />
+      <FoodPicker open={picking} onClose={() => { setPicking(false); setPlacing(null) }} onPick={add} initialQuery={placing?.query ?? ''} scan />
     </>
   )
 }

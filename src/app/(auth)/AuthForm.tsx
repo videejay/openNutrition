@@ -33,6 +33,9 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     () => true,
   )
   const [withPassword, setWithPassword] = useState(false)
+  // sign in with a one-time code from a signed-in device (#7): the phone apps get no passkeys on a self-hosted server
+  const [withCode, setWithCode] = useState(false)
+  const [code, setCode] = useState('')
   // in the phone app: which server this sign-in goes to, and a way out before typing a password
   const inApp = useHasPlugin('OnServer') && !IS_LOCAL
   const host = useSyncExternalStore(
@@ -49,6 +52,21 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
 
   const next = params.get('next')
   const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/'
+
+  async function submitCode(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await api('/api/v1/auth/device-code/redeem', { body: { code } })
+      router.replace(target)
+      router.refresh()
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -176,6 +194,20 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
           </p>
         )}
       </form>
+      {mode === 'login' && (
+        withCode ? (
+          <form onSubmit={submitCode} noValidate className="card mt-4">
+            <Field label={t('auth.codeLabel')} hint={t('auth.codeHint')}>
+              {(id) => <input id={id} className="field num tracking-widest" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX" maxLength={16} />}
+            </Field>
+            <button className="btn primary" disabled={busy || code.replace(/[^A-Z0-9]/gi, '').length !== 12} style={{ marginTop: 8 }}>{busy ? t('common.loading') : t('auth.signIn')}</button>
+          </form>
+        ) : (
+          <p className="text-center small mt-3">
+            <button type="button" className="text-acc-ink hit" onClick={() => { setWithCode(true); setError(null) }}>{t('auth.withCode')}</button>
+          </p>
+        )
+      )}
       <p className="text-center muted small mt-6">
         {mode === 'login' ? (
           <>

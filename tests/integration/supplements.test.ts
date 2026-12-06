@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { call, freshDb, signUp } from '../helpers'
+import { eq } from 'drizzle-orm'
+import { supplements } from '@/db/schema'
+import { call, freshDb, runMigration, signUp, testDbms } from '../helpers'
 import { GET as search, POST as create } from '@/app/api/v1/supplements/route'
 import { DELETE as delSupp, GET as getSupp, PUT as putSupp } from '@/app/api/v1/supplements/[id]/route'
 import { GET as byBarcode } from '@/app/api/v1/supplements/barcode/[code]/route'
@@ -177,5 +179,15 @@ describe('dose reminders', () => {
     expect(claims.filter((c) => c.key === 'push:supp:2026-05-04:08:00')).toHaveLength(1)
     await supplementTick(h.db, new Date('2026-05-04T08:05:00Z'))
     expect((await h.db.select().from(idempotencyKeys)).filter((c) => c.key.startsWith('push:supp:'))).toHaveLength(1)
+  })
+})
+
+describe('search keys of supplements stored before the đ fold', () => {
+  // the repair changeset is PostgreSQL only (db/changelog/0002-search-text-fold-d)
+  it.skipIf(testDbms === 'mariadb')('migration 0018 repairs them, so "dau ca" finds "Dầu cá"', async () => {
+    await h.db.update(supplements).set({ name: 'Dầu cá Omega 3', searchText: 'au ca omega 3' }).where(eq(supplements.id, wheyId))
+    await runMigration(h.db, '0002-search-text-fold-d/search_text_fold_d.postgresql.sql')
+    const r = await call(search, 'GET', '/api/v1/supplements?q=dau%20ca', { cookie: alice.cookie })
+    expect(r.json.items.map((x: { id: string }) => x.id)).toContain(wheyId)
   })
 })

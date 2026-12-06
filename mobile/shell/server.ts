@@ -75,7 +75,7 @@ export function isOpenNutritionManifest(body: unknown): boolean {
   return !!b && [b.name, b.short_name].some((v) => typeof v === 'string' && /opennutrition/i.test(v))
 }
 
-export const LOCALES = ['en', 'de', 'fr', 'it', 'es', 'pt'] as const
+export const LOCALES = ['en', 'de', 'fr', 'it', 'es', 'pt', 'vi'] as const
 export type Locale = (typeof LOCALES)[number]
 
 /** The first of the phone's languages the picker speaks, English otherwise. */
@@ -296,6 +296,40 @@ const PACKS: Record<Locale, Pack> = {
     found: '{host} é um servidor openNutrition.',
     localNote: 'O teu diário fica neste telefone, sem servidor.',
     otherLabel: 'Outro servidor',
+  },
+  vi: {
+    title: 'Kết nối máy chủ của bạn',
+    lead: 'openNutrition lưu nhật ký của bạn trên máy chủ của chính bạn. Nhập địa chỉ máy chủ để đăng nhập.',
+    label: 'Địa chỉ máy chủ',
+    placeholder: 'dinhduong.example.org',
+    connect: 'Kết nối',
+    checking: 'Đang kiểm tra…',
+    opening: 'Đang mở {host}…',
+    'err.empty': 'Nhập địa chỉ máy chủ openNutrition của bạn.',
+    'err.invalid': 'Đây không giống một địa chỉ web.',
+    'err.insecure': 'Dùng https:// cho máy chủ trên Internet. http:// chỉ dùng được trong mạng gia đình.',
+    'err.credentials': 'Đừng đưa tên đăng nhập và mật khẩu vào địa chỉ, bạn sẽ đăng nhập ở màn hình sau.',
+    'err.unreachable': '{host} không phản hồi. Kiểm tra lại địa chỉ và xem điện thoại này có kết nối tới được không (VPN, Wi-Fi).',
+    'err.down': '{host} là openNutrition, nhưng cơ sở dữ liệu không phản hồi. Thử lại sau một phút.',
+    'err.other': '{host} có phản hồi, nhưng không phải máy chủ openNutrition.',
+    offlineTitle: 'Máy chủ của bạn không phản hồi',
+    offlineLead: 'openNutrition không kết nối được tới {host}. Kiểm tra mạng hoặc VPN rồi thử lại.',
+    retry: 'Thử lại',
+    change: 'Dùng máy chủ khác',
+    or: 'hoặc',
+    local: 'Chỉ dùng trên điện thoại này',
+    localHint: 'Không cần máy chủ, không cần tài khoản. Mọi thứ nằm trên điện thoại này và chạy được khi không có Internet. Thiết bị khác sẽ không thấy. Khi đó phân tích ảnh cần khóa AI của riêng bạn.',
+    localOpening: 'Đang chuẩn bị điện thoại của bạn…',
+    selfHost: 'Chưa có máy chủ? openNutrition là phần mềm tự do, bạn tự cài bằng Docker.',
+    selfHostLink: 'Cách cài đặt',
+    current: 'Máy chủ hiện tại',
+    currentLocal: 'Chỉ trên điện thoại này',
+    continueTo: 'Tiếp tục tới {host}',
+    continueLocal: 'Tiếp tục trên điện thoại này',
+    'st.ok': 'openNutrition đang phản hồi.',
+    found: '{host} là một máy chủ openNutrition.',
+    localNote: 'Nhật ký của bạn nằm trên điện thoại này, không cần máy chủ.',
+    otherLabel: 'Máy chủ khác',
   },
 }
 

@@ -3,6 +3,7 @@
 // With an AI provider set up, the model reads the words (any wording, amounts guessed where none
 // are given) and the catalogue supplies the nutrients; a food the catalogue does not have is
 // logged with the model's own estimate. Without one it is plain search: instant, on any server.
+import { uuid } from '@/lib/client/uuid'
 import { useRouter } from 'next/navigation'
 import { useState, useSyncExternalStore } from 'react'
 import { useApp } from './AppProvider'
@@ -81,7 +82,7 @@ function DescribeBody({ onClose, date, meal }: { onClose: () => void; date: stri
       const r = await api<{ items: Omit<Item, 'key' | 'on'>[]; ai?: boolean; aiError?: string | null }>('/api/v1/foods/describe', { body: { text, ai: aiOn } })
       setByAi(!!r.ai)
       if (aiOn && !r.ai) toast(t('describe.aiFailed'), true)
-      setItems(r.items.map((i) => ({ ...i, key: crypto.randomUUID(), on: !!i.food || !!i.estimate, amount: i.amount ?? (i.food ? defaultAmount(sheetFoodFromFood(i.food).basis, imperial).amount : null), unit: i.food && i.amount === null ? defaultAmount(sheetFoodFromFood(i.food).basis, imperial).unit : i.unit })))
+      setItems(r.items.map((i) => ({ ...i, key: uuid(), on: !!i.food || !!i.estimate, amount: i.amount ?? (i.food ? defaultAmount(sheetFoodFromFood(i.food).basis, imperial).amount : null), unit: i.food && i.amount === null ? defaultAmount(sheetFoodFromFood(i.food).basis, imperial).unit : i.unit })))
     } catch (e) {
       toast(errorText(e, t), true)
     } finally {

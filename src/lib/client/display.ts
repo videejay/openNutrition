@@ -74,12 +74,18 @@ function supportsAppleBody(win: Window | undefined): boolean {
  */
 export function systemTextScale(win: Window | undefined = typeof window === 'undefined' ? undefined : window): number {
   try {
-    const root = win?.document?.documentElement
-    if (!root || !supportsAppleBody(win)) return 1
-    const before = root.style.font
-    root.style.font = '-apple-system-body'
-    const px = parseFloat(win.getComputedStyle(root).fontSize)
-    root.style.font = before
+    const doc = win?.document
+    const root = doc?.documentElement
+    if (!doc || !root || !supportsAppleBody(win)) return 1
+    // measured on a throwaway element: setting and restoring `font` on the root itself also wiped the
+    // root's font-size, the very size the user had just picked (#17, it only showed after a restart)
+    const probe = doc.createElement('span')
+    probe.style.font = '-apple-system-body'
+    probe.style.position = 'absolute'
+    probe.style.visibility = 'hidden'
+    root.appendChild(probe)
+    const px = parseFloat(win.getComputedStyle(probe).fontSize)
+    probe.remove()
     return clampSystemScale(px)
   } catch {
     return 1
@@ -94,6 +100,26 @@ export function followsSystemText(win: Window | undefined = typeof window === 'u
 /** The factor a choice comes to on this device. */
 export function textScaleFor(text: TextSize, win?: Window): number {
   return text === 'default' ? systemTextScale(win) : TEXT_SIZES[text]
+}
+
+/**
+ * iOS zooms the whole page in when a text field under 16px gets focus, and leaves it zoomed: the
+ * title slid under the status bar and the tab bar was cut on the right (#9). With Text size below
+ * "Default" every field is under 16px. On iOS only, `maximum-scale=1` stops that zoom; Safari still
+ * lets people pinch-zoom (it ignores the limit for pinching since iOS 10). Elsewhere nothing changes,
+ * so pinch-zoom on Android stays as it is.
+ */
+export function stopIosFocusZoom(win: Window | undefined = typeof window === 'undefined' ? undefined : window): boolean {
+  try {
+    if (!win || !supportsAppleBody(win)) return false
+    const meta = win.document.querySelector('meta[name="viewport"]')
+    const content = meta?.getAttribute('content') ?? ''
+    if (!meta || /maximum-scale/.test(content)) return false
+    meta.setAttribute('content', content ? `${content}, maximum-scale=1` : 'width=device-width, initial-scale=1, maximum-scale=1')
+    return true
+  } catch {
+    return false
+  }
 }
 
 let less = false

@@ -1,5 +1,6 @@
 // Liquibase took over from drizzle's migrator. These make sure that changed nothing:
-//  - a fresh database from db/changelog has exactly the schema drizzle's 0000–0017 made,
+//  - a fresh database from the baseline changesets has exactly the schema drizzle's 0000–0017 made
+//    (the changesets after it build on that, on a fresh database and on a taken-over one alike),
 //  - a database drizzle left at an older migration is finished and then taken over, data intact,
 //  - the runner is safe to repeat and keeps Liquibase's ledger the way Liquibase does.
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -38,7 +39,13 @@ async function drizzleDb(upTo = 17): Promise<PGlite> {
   return client
 }
 
-const LEDGERS = `('databasechangelog', 'databasechangeloglock')`
+/** The changelog with only the baseline changesets, or only the ones after it. */
+async function part(baseline: boolean) {
+  const log = await loadChangelog('postgresql')
+  return { ...log, changeSets: log.changeSets.filter((c) => c.baseline === baseline) }
+}
+
+const LEDGERS =`('databasechangelog', 'databasechangeloglock')`
 
 async function shape(c: PGlite) {
   const columns = (
@@ -70,7 +77,7 @@ describe('Liquibase baseline', () => {
     const old = await drizzleDb()
     const fresh = new PGlite({ extensions: { pg_trgm } })
     await fresh.waitReady
-    await runChangelog(pgliteClient(fresh), await loadChangelog('postgresql'))
+    await runChangelog(pgliteClient(fresh), await part(true))
     const [a, b] = [await shape(old), await shape(fresh)]
     expect(b.columns).toEqual(a.columns)
     expect(b.indexes).toEqual(a.indexes)
@@ -96,10 +103,13 @@ describe('Liquibase baseline', () => {
     expect((await c.query(`select email from users`)).rows).toEqual([{ email: 'old@example.test' }])
     // 0013–0017 were drizzle's to finish: their tables are there
     expect((await c.query(`select 1 from information_schema.tables where table_name in ('invites', 'pair_codes', 'day_notes', 'body_measurements')`)).rows).toHaveLength(4)
-    const ledger = (await c.query<{ exectype: string; n: number }>(`select exectype, count(*)::int as n from databasechangelog group by exectype`)).rows
-    const changeSets = (await loadChangelog('postgresql')).changeSets.length
-    expect(ledger).toEqual([{ exectype: 'MARK_RAN', n: changeSets }])
+    const ledger = (await c.query<{ exectype: string; n: number }>(`select exectype, count(*)::int as n from databasechangelog group by exectype order by exectype`)).rows
+    // the baseline is marked as run, what came after it really runs
+    const later = (await part(false)).changeSets.length
+    expect(ledger).toEqual([...(later ? [{ exectype: 'EXECUTED', n: later }] : []), { exectype: 'MARK_RAN', n: (await part(true)).changeSets.length }])
+    // the reference: drizzle's 0017, then the changesets after the baseline
     const ref = await drizzleDb()
+    await runChangelog(pgliteClient(ref), await part(false))
     const [a, b] = [await shape(ref), await shape(c)]
     expect(b.columns).toEqual(a.columns)
     expect(b.constraints).toEqual(a.constraints)

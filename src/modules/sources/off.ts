@@ -84,6 +84,7 @@ export const OFF_FIELDS = [
   'product_name_it',
   'product_name_es',
   'product_name_pt',
+  'product_name_vi',
   'generic_name',
   'brands',
   'categories_tags',
@@ -135,6 +136,31 @@ function readNutrients(nm: Record<string, any>, suffix: '_100g' | '_serving'): {
   return { nutrients, flags }
 }
 
+/**
+ * The bulk export since 2026 keeps the label values in `nutrition.input_sets` and leaves
+ * `nutriments` empty (#34; the live API still fills `nutriments`). This rebuilds the old shape from
+ * the label set: source "packaging", as sold, per 100 g, else per 100 ml, else per serving. OFF's
+ * own estimates (source "estimate", and `aggregated_set`, which mixes them in) are not label values
+ * and stay out.
+ */
+export function nutrimentsFromInputSets(p: any): Record<string, number> | null {
+  const sets: any[] = Array.isArray(p?.nutrition?.input_sets) ? p.nutrition.input_sets : []
+  const label = sets.filter((x) => x && x.source === 'packaging' && (x.preparation ?? 'as_sold') === 'as_sold' && x.nutrients && typeof x.nutrients === 'object')
+  const set = label.find((x) => x.per === '100g') ?? label.find((x) => x.per === '100ml') ?? label.find((x) => x.per === 'serving')
+  if (!set) return null
+  const suffix = set.per === 'serving' ? '_serving' : '_100g'
+  const out: Record<string, number> = {}
+  for (const [name, raw] of Object.entries(set.nutrients as Record<string, any>)) {
+    const v = num(raw?.value)
+    if (v === null) continue
+    const unit = String(raw?.unit ?? 'g').toLowerCase()
+    if (name === 'energy-kcal' || unit === 'kcal') out['energy-kcal' + suffix] = v
+    else if (name === 'energy-kj' || name === 'energy' || unit === 'kj') out['energy-kj' + suffix] = v
+    else out[name + suffix] = unit === 'mg' ? v / 1000 : unit === 'µg' || unit === 'mcg' || unit === 'ug' ? v / 1e6 : v
+  }
+  return Object.keys(out).length ? out : null
+}
+
 function isLiquid(p: any): boolean {
   const u = String(p.product_quantity_unit ?? '').toLowerCase()
   if (u === 'ml' || u === 'l' || u === 'cl') return true
@@ -148,7 +174,8 @@ export function normalizeOffProduct(p: any): NormalizedFood | null {
   const name = String(p.product_name || p.product_name_en || p.product_name_de || p.product_name_fr || p.generic_name || '').trim()
   if (!name || !code) return null
 
-  const nm = p.nutriments ?? {}
+  const legacy = p.nutriments && Object.keys(p.nutriments).length ? p.nutriments : null
+  const nm = legacy ?? nutrimentsFromInputSets(p) ?? {}
   const liquid = isLiquid(p)
   const baseUnit: 'g' | 'ml' = liquid ? 'ml' : 'g'
   let { nutrients, flags } = readNutrients(nm, '_100g')
@@ -178,6 +205,8 @@ export function normalizeOffProduct(p: any): NormalizedFood | null {
     } else quality.push('no_nutrition_data')
   }
   if (energyLooksInconsistent(nutrients)) quality.push('energy_inconsistent')
+  // kJ typed as kcal, or a pack's values typed as per 100 g: nothing has more than 900 kcal or 100 g protein in 100 g
+  if (basisUnit !== 'serving' && ((nutrients.energy ?? 0) > 900 || (nutrients.protein ?? 0) > 100 || (nutrients.fat ?? 0) > 100 || (nutrients.carbohydrate ?? 0) > 100)) quality.push('implausible')
 
   const pq = num(p.product_quantity)
   const brand = String(p.brands ?? '').split(',')[0]?.trim() || null
@@ -188,7 +217,7 @@ export function normalizeOffProduct(p: any): NormalizedFood | null {
     name: name.slice(0, 200),
     // the label's name in each app language, when Open Food Facts has it
     names: Object.fromEntries(
-      ['en', 'de', 'fr', 'it', 'es', 'pt']
+      ['en', 'de', 'fr', 'it', 'es', 'pt', 'vi']
         .map((l) => [l, String(p[`product_name_${l}`] ?? '').trim().slice(0, 200)])
         .filter(([, v]) => v),
     ),

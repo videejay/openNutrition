@@ -7,6 +7,8 @@ export function searchKey(...parts: (string | null | undefined)[]): string {
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/ß/g, 'ss')
+    // đ has no accent to strip under NFD, so it would be dropped as punctuation ("đậu" -> " au")
+    .replace(/đ/g, 'd')
     .replace(/[^a-z0-9%.,+ ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

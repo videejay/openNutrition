@@ -24,7 +24,7 @@ export function DrinkSheet({ open, onClose, date }: { open: boolean; onClose: ()
     try {
       await api('/api/v1/diary/entries', { body: drinkEntry(kind, ml, date, name(kind), t('drinks.attribution')) })
       invalidate('/api/v1/diary/', '/api/v1/analytics/')
-      toast(t('drinks.logged', { ml: fmt.num(ml), name: name(kind) }))
+      toast(t('drinks.logged', { ml: fmt.volume(ml), name: name(kind) }))
       onClose()
     } catch (e) {
       toast(errorText(e, t), true)
@@ -56,11 +56,11 @@ export function DrinkSheet({ open, onClose, date }: { open: boolean; onClose: ()
       <div className="chips fs-quick" role="group" aria-label={t('food.quickAmounts')}>
         {kind.sizes.map((s) => (
           <button key={s} className={'chip' + (ml === s ? ' on' : '')} onClick={() => setMl(s)}>
-            {s >= 1000 ? `${fmt.num(s / 1000)} l` : `${s} ml`}
+            {fmt.volume(s)}
           </button>
         ))}
       </div>
-      <div className="mb-3"><Stepper value={ml} onChange={setMl} step={kind.sizes[0] <= 40 ? 10 : 50} min={0} max={5000} unit="ml" ariaLabel={t('drinks.amount')} /></div>
+      <div className="mb-3"><Stepper value={ml === null ? null : fmt.fromMl(ml)} onChange={(v) => setMl(v === null ? null : Math.round(fmt.toMl(v)))} step={fmt.volumeUnit === 'ml' ? (kind.sizes[0] <= 40 ? 10 : 50) : 1} min={0} max={fmt.fromMl(5000)} unit={fmt.volumeUnit} ariaLabel={t('drinks.amount')} /></div>
 
       {!isPlain(kind) && (
         <div className="fs-sum !py-3">
@@ -84,7 +84,7 @@ export function DrinkSheet({ open, onClose, date }: { open: boolean; onClose: ()
       )}
       <div className="sheet-foot">
         <button className="btn primary" disabled={busy || !ml} onClick={log}>
-          <Icon name={kind.icon} /> {t('drinks.log', { ml: ml ? fmt.num(ml) : '0' })}
+          <Icon name={kind.icon} /> {t('drinks.log', { ml: fmt.volume(ml ?? 0) })}
         </button>
       </div>
     </Sheet>

@@ -65,7 +65,7 @@ export const describedJsonSchema = {
   },
 } as const
 
-const LANGUAGES: Record<string, string> = { de: 'German (Swiss spelling: always ss, never the sharp s)', fr: 'French', it: 'Italian', es: 'Spanish', pt: 'European Portuguese' }
+const LANGUAGES: Record<string, string> = { de: 'German (Swiss spelling: always ss, never the sharp s)', fr: 'French', it: 'Italian', es: 'Spanish', pt: 'European Portuguese', vi: 'Vietnamese' }
 
 export function describePrompt(text: string, locale: string): string {
   const lang = LANGUAGES[locale]

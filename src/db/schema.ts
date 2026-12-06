@@ -75,6 +75,8 @@ export interface UserSettings {
   quietHours?: { enabled: boolean; from: string; to: string }
   /** allergens to warn about on a food */
   allergens?: string[]
+  /** insulin log (off unless switched on): the kind and product a new dose starts with */
+  insulin?: { enabled: boolean; defaultKind?: 'bolus' | 'basal' | 'mixed' | 'correction'; defaultInsulin?: string }
   /** share of the day's energy per meal slot, in percent */
   mealSplit?: { enabled: boolean; pct: Record<string, number> }
   /** own references for vitamins and minerals, by nutrient code */
@@ -100,6 +102,8 @@ export interface UserSettings {
     heightCm: number
     everyday: 'sitting' | 'mixed' | 'active'
     trainingDays: number
+    /** measured resting energy, kcal; replaces the formula */
+    restingKcal?: number
   }
   /** the hour (0 to 6) at which a new day starts: what is logged before it counts for the day before */
   dayStartHour?: number
@@ -666,6 +670,29 @@ export const bodyMeasurements = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('body_measurements_user_date_kind_uq').on(t.userId, t.date, t.kind)],
+)
+
+/**
+ * Insulin doses, logged by hand (optional feature, settings.insulin). A log only: the app never
+ * suggests a dose. `date` is the person's local day of `takenAt`, as the client sends it.
+ */
+export const insulinDoses = pgTable(
+  'insulin_doses',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    date: date('date', { mode: 'string' }).notNull(),
+    takenAt: ts('taken_at').notNull(),
+    units: real('units').notNull(),
+    kind: text('kind', { enum: ['bolus', 'basal', 'mixed', 'correction'] }).notNull(),
+    /** the product, e.g. "Humalog"; free text */
+    insulin: text('insulin'),
+    /** blood glucose at the time, mg/dL */
+    glucose: real('glucose'),
+    note: text('note'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('insulin_doses_user_date_idx').on(t.userId, t.date)],
 )
 
 /** A linked openGym account: its server and the session token its pairing code was redeemed for. */

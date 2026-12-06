@@ -72,6 +72,30 @@ describe('reading exports', () => {
   })
 })
 
+describe('day totals', () => {
+  it('are skipped, so a day is not counted twice (#4)', () => {
+    const csv = `Date,Meal,Calories,Fat (g),Carbohydrates (g),Protein (g)
+2026-09-01,Breakfast,500,10,60,30
+2026-09-01,Snacks,1291,40,150,60
+2026-09-01,Total,1791,50,210,90
+2026-09-02,Lunch,800,20,90,50
+2026-09-02,Daily Total,800,20,90,50
+`
+    const p = readExport(csv, 'Nutrition-Summary.csv')!
+    expect(p.foods.map((f) => f.meal)).toEqual(['Breakfast', 'Snacks', 'Lunch'])
+    expect(p.foods.reduce((a, f) => a + (f.nutrients.energy ?? 0), 0)).toBe(2591)
+    expect(p.skipped).toBe(2)
+  })
+  it('also when the sum sits in the food name column', () => {
+    const csv = `Day,Time,Group,Food Name,Amount,Energy (kcal),Protein (g)
+2026-09-03,08:12,Breakfast,Oats,80 g,303,10
+2026-09-03,,,Total,,303,10
+`
+    const p = readExport(csv, 'servings.csv')!
+    expect(p.foods.map((f) => f.name)).toEqual(['Oats'])
+  })
+})
+
 describe('meal mapping', () => {
   const slots = [{ id: 'breakfast', name: 'Breakfast' }, { id: 'lunch', name: 'Lunch' }, { id: 'dinner', name: 'Dinner' }, { id: 'snacks', name: 'Snacks' }, { id: 'pre', name: 'Pre-workout' }]
   it('maps by name, then by time-of-day words, else snacks', () => {
