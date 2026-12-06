@@ -4,6 +4,9 @@ import { GET as list, POST as upload } from '@/app/api/v1/imports/route'
 import { DELETE as undo } from '@/app/api/v1/imports/[id]/route'
 import { GET as day } from '@/app/api/v1/diary/[date]/route'
 import { POST as weigh } from '@/app/api/v1/body-weights/route'
+import { GET as foodSearch } from '@/app/api/v1/foods/route'
+import { GET as pending } from '@/app/api/v1/admin/contributions/route'
+import { GET as me } from '@/app/api/v1/me/route'
 import { resetRateLimits } from '@/server/ratelimit'
 
 let h: Awaited<ReturnType<typeof freshDb>>
@@ -61,15 +64,75 @@ describe('importing another app', () => {
     const first = runs.find((r: { stats: { entries: number } }) => r.stats.entries === 3)
     expect((await call(undo, 'DELETE', '/x', { cookie: bob.cookie, params: { id: first.id } })).status).toBe(404)
     const u = await call(undo, 'DELETE', '/x', { cookie: alice.cookie, params: { id: first.id } })
-    expect(u.json).toEqual({ entries: 3, weights: 1 })
+    expect(u.json).toEqual({ entries: 3, weights: 1, foods: 0 })
     const d = (await call(day, 'GET', '/x', { cookie: alice.cookie, params: { date: '2026-09-04' } })).json
     expect(d.meals.flatMap((m: { entries: unknown[] }) => m.entries)).toHaveLength(0)
     // the manual weigh-in of that day was never part of the import and stays
-    expect((await call(undo, 'DELETE', '/x', { cookie: alice.cookie, params: { id: first.id } })).json).toEqual({ entries: 0, weights: 0 })
+    expect((await call(undo, 'DELETE', '/x', { cookie: alice.cookie, params: { id: first.id } })).json).toEqual({ entries: 0, weights: 0, foods: 0 })
   })
 
   it('refuses files it cannot read and requires a file', async () => {
     expect((await call(upload, 'POST', '/x', { cookie: alice.cookie, body: form([['x.csv', 'a,b\n1,2']]) })).status).toBe(400)
     expect((await call(upload, 'POST', '/x', { cookie: alice.cookie, body: new FormData() })).status).toBe(400)
+  })
+})
+
+// a made-up Lifesum export: no real person's data
+const LS_FOOD = `date,meal_type,title,brand,serving_name,amount,amount_in_grams,calories,carbs,carbs_fiber,carbs_sugar,cholesterol,fat,fat_saturated,fat_unsaturated,potassium,protein,sodium
+2026-05-04,breakfast,Joghurt mit Beeren,,meal serving,1,,240,30,4,22,0.01,6,3.5,2.1,0.35,14,0.08
+2026-05-04,dinner,Ofengemüse mit Feta,,meal serving,1,,520,38,11,14,0.04,30,12,16,1.1,22,1.2
+2026-05-05,snack,Apfel,,Whole,1,180,95,25,4,19,0,0.3,0,0.1,0.19,0.5,0
+`
+const LS_WEIGH = `date,weight_kg,height_cm,goal_weight_kg
+2026-05-04,77.2,172,70
+2026-05-04,77.2,172,70
+2026-05-05,76.9,172,70
+`
+const LS_CUSTOM = `foodid,title,brand,calories,fat,protein,carbs,categoryid,verified,created,lastupdated
+1,Dinkelbrötchen,Beispielbäcker,260,2,9,50,7,0,2026-01-01 10:00:00,2026-01-01 10:00:00
+2,Dinkelbrötchen,Beispielbäcker,260,2,9,50,7,0,2026-01-02 10:00:00,2026-01-02 10:00:00
+3,Kräuterquark,,120,6,10,4,9,0,2026-01-03 10:00:00,2026-01-03 10:00:00
+`
+const LS_RECIPES = `title,description,servings,created,calories,carbs,carbs_fiber,carbs_sugar,cholesterol,fat,fat_saturated,fat_unsaturated,potassium,protein,sodium,ingredient_title,ingredient_brand,ingredient_serving_name,ingredient_amount
+Kichererbsen-Bowl,,2,2026-02-01 10:00:00 +0000 UTC,610,70,15,9,0,24,4,18,1.2,28,0.9,Kichererbsen-Bowl,,serving,0.5
+`
+const LS_ALL: [string, string][] = [['food.csv', LS_FOOD], ['weighins.csv', LS_WEIGH], ['custom_foods.csv', LS_CUSTOM], ['recipes.csv', LS_RECIPES], ['exercise.csv', 'date,title,duration_min,calories_burned,source\n2026-05-04,Walking,30,120,healthkit']]
+
+describe('importing a Lifesum export', () => {
+  let carol: Awaited<ReturnType<typeof signUp>>
+  beforeAll(async () => {
+    carol = await signUp('carol')
+  })
+
+  it('previews diary, weigh-ins, own foods and the goal weight', async () => {
+    const p = await call(upload, 'POST', '/x', { cookie: carol.cookie, body: form(LS_ALL, true) })
+    expect(p.status).toBe(200)
+    expect(p.json).toMatchObject({ app: 'lifesum', appName: 'Lifesum', entries: 3, weights: 2, foods: 3, goalKg: 70, days: 2, unreadable: ['exercise.csv'] })
+  })
+
+  it('imports them: entries in their meals, own foods private and out of the review queue, the goal weight set', async () => {
+    const r = await call(upload, 'POST', '/x', { cookie: carol.cookie, body: form(LS_ALL) })
+    expect(r.status).toBe(201)
+    expect(r.json.import.stats).toMatchObject({ entries: 3, weights: 2, foods: 3, goalKg: 70 })
+    const d = (await call(day, 'GET', '/x', { cookie: carol.cookie, params: { date: '2026-05-04' } })).json
+    expect(d.meals.find((m: { id: string }) => m.id === 'dinner').entries[0]).toMatchObject({ name: 'Ofengemüse mit Feta', nutrients: { energy: 520, sodium: 1200 } })
+    const mine = (await call(foodSearch, 'GET', '/x?mine=true&q=dinkel', { cookie: carol.cookie })).json.items
+    expect(mine).toHaveLength(1)
+    expect(mine[0]).toMatchObject({ name: 'Dinkelbrötchen', brand: 'Beispielbäcker', basisUnit: 'g' })
+    expect((await call(foodSearch, 'GET', '/x?q=dinkel', { cookie: bob.cookie })).json.items).toHaveLength(0)
+    const queue = (await call(pending, 'GET', '/x', { cookie: alice.cookie })).json.items
+    expect(queue.some((f: { name: string }) => f.name === 'Dinkelbrötchen')).toBe(false)
+    expect((await call(me, 'GET', '/x', { cookie: carol.cookie })).json.user.settings.targetWeightKg).toBe(70)
+    // again: nothing new
+    const again = await call(upload, 'POST', '/x', { cookie: carol.cookie, body: form(LS_ALL) })
+    expect(again.json.import.stats).toMatchObject({ entries: 0, weights: 0, foods: 0, goalKg: null })
+  })
+
+  it('undo takes the own foods out too', async () => {
+    const runs = (await call(list, 'GET', '/x', { cookie: carol.cookie })).json.items
+    const first = runs.find((r: { stats: { foods?: number } }) => r.stats.foods === 3)
+    const u = await call(undo, 'DELETE', '/x', { cookie: carol.cookie, params: { id: first.id } })
+    expect(u.json).toEqual({ entries: 3, weights: 2, foods: 3 })
+    expect((await call(foodSearch, 'GET', '/x?mine=true&q=dinkel', { cookie: carol.cookie })).json.items).toHaveLength(0)
   })
 })

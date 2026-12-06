@@ -1,5 +1,5 @@
 // The food catalogue: records, barcodes, search, recent searches, duplicates and contributions.
-import { and, count, desc, eq, inArray, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, notInArray, notLike, or, sql, type SQL } from 'drizzle-orm'
 import { similarity } from '@/db/dialect/trigram'
 import type { RepoCtx } from '.'
 import { escapeLike, searchFoodsQuery, type FoodQuery } from './foods-search'
@@ -158,7 +158,8 @@ export function foodsRepo(ctx: RepoCtx) {
     },
 
     // ------------------------------------------------------------- contributions --
-    pending: () => db.select().from(f).where(eq(f.status, 'pending')).orderBy(f.createdAt).limit(200),
+    // own foods brought over from another app are private: they are not offered for review
+    pending: () => db.select().from(f).where(and(eq(f.status, 'pending'), notLike(f.sourceId, 'import:%'))).orderBy(f.createdAt).limit(200),
     async review(id: string, status: 'active' | 'rejected', note: string | null) {
       const [r] = await dialect.updateReturning(db, f, { status, reviewNote: note, updatedAt: new Date() }, and(eq(f.id, id), eq(f.source, 'user')))
       return r ?? null
