@@ -16,6 +16,8 @@ export interface User {
     photoRetentionDays: number
     aiPhotoConsent: boolean
     showMicronutrients: string[]
+    /** preferred country for the Open Food Facts search (ISO code) */
+    offCountry?: string | null
     onboarded?: boolean
     targetWeightKg?: number | null
     nutrientRefs?: Partial<Record<string, number>>

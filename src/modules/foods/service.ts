@@ -164,13 +164,13 @@ export async function recentSearchList(db: Db, userId: string): Promise<string[]
 }
 
 /** Explicit search of a live provider (never per keystroke). Results are stored locally so they get stable ids. */
-export async function searchExternal(db: Db, userId: string, providerId: string, q: string): Promise<Food[]> {
+export async function searchExternal(db: Db, userId: string, providerId: string, q: string, country?: string): Promise<Food[]> {
   const p = searchProvider(providerId)
   if (!p?.search) throw new HttpError(400, 'provider_unavailable', 'This provider is not enabled on this server')
   if (q.trim().length < 2) return []
   let found: NormalizedFood[]
   try {
-    found = await p.search(q.trim(), { pageSize: 20 })
+    found = await p.search(q.trim(), { pageSize: 20, country })
   } catch (e) {
     throw providerHttpError(e)
   }

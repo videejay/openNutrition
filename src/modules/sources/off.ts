@@ -275,6 +275,11 @@ export function offAdapter(): FoodSourceAdapter {
       u.searchParams.set('page', String(opts.page ?? 1))
       u.searchParams.set('page_size', String(Math.min(opts.pageSize ?? 20, 50)))
       u.searchParams.set('fields', OFF_FIELDS)
+      if (opts.country) {
+        u.searchParams.set('tagtype_0', 'countries')
+        u.searchParams.set('tag_contains_0', 'contains')
+        u.searchParams.set('tag_0', opts.country)
+      }
       const r = await fetchJson('Open Food Facts', u.toString(), { headers, signal: opts.signal, timeoutMs: c.OFF_TIMEOUT_MS * 2 })
       const data = r.data as any
       if (!data || !Array.isArray(data.products)) throw new ProviderError('Open Food Facts', 'invalid_response', 'Unexpected search response')

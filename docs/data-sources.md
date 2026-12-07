@@ -18,6 +18,8 @@ energy within 10 %) are listed for a moderator, who can link them (`duplicate_of
 ## Open Food Facts
 
 - **Live**: barcode lookups (after the local catalogue misses) and explicit "Search Open Food Facts".
+  With a preferred country (Settings, Open Food Facts) there is a second button that searches only the products
+  filed under that country; barcode lookups are never filtered.
   Requests send `OFF_USER_AGENT` (set a contact address), stay below 100 product reads and 10 searches per
   minute (enforced client side), time out after `OFF_TIMEOUT_MS`, and misses are cached for 10 minutes.
   Found products are stored in the catalogue with their attribution.

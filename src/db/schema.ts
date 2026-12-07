@@ -38,6 +38,8 @@ const updatedAt = () => ts('updated_at').notNull().defaultNow()
 
 export interface UserSettings {
   mealSlots: { id: string; name: string }[]
+  /** preferred country for the Open Food Facts search (ISO code, lib/off-countries.ts); absent or null: none */
+  offCountry?: string | null
   /** How long meal photos sent for AI analysis are kept: 0 = deleted right after analysis. */
   photoRetentionDays: number
   /** The user has read which provider receives their meal photos. */

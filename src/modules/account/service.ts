@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { DRI_CODES } from '@/lib/nutrients/dri'
 import { ALLERGENS } from '@/lib/allergens'
 import { INSULIN_KINDS } from '@/lib/insulin'
+import { OFF_COUNTRIES } from '@/lib/off-countries'
 import type { NutrientCode } from '@/lib/nutrients/registry'
 import type { Db } from '@/db'
 import { repos, store } from '@/db/store'
@@ -136,6 +137,8 @@ export const updateMeSchema = z.object({
       photoRetentionDays: z.number().int().min(0).max(365).optional(),
       aiPhotoConsent: z.boolean().optional(),
       showMicronutrients: z.array(z.string().max(40)).max(20).optional(),
+      /** preferred country for the Open Food Facts search, null for none */
+      offCountry: z.enum(OFF_COUNTRIES).nullable().optional(),
       onboarded: z.boolean().optional(),
       timezone: z.string().max(60).optional(),
       waterReminders: z
