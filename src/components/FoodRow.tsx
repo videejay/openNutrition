@@ -21,8 +21,9 @@ export function FoodRow({ food, onClick, onQuick, checked, showDensity }: { food
       <span className="lrow-m">
         <span className="lrow-t clamp2" title={food.name}>{foodName(food, user.locale)}</span>
         <span className="lrow-s truncate">
+          {food.times ? <span className="text-acc-ink num">{t('add.times', { n: food.times })} · </span> : null}
           {food.brand ? `${food.brand} · ` : ''}
-          {t(`source.${food.source}` as MessageKey)}
+          {food.source === 'csv' && food.attribution ? food.attribution.split(': ')[0] : t(`source.${food.source}` as MessageKey)}
           {food.status === 'pending' && ` · ${t('food.pending').split('.')[0]}`}
           {food.completeness < 0.5 && <span className="miss"> · {Math.round(food.completeness * 100)}%</span>}
           {showDensity && food.nutrients.protein !== undefined && (food.nutrients.energy ?? 0) >= 10 && <span className="text-acc-ink"> · {t('add.densityValue', { g: fmt.num((food.nutrients.protein / food.nutrients.energy!) * 100, 1) })}</span>}

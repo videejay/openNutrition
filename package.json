@@ -1,6 +1,6 @@
 {
   "name": "opennutrition",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "type": "module",
@@ -26,7 +26,9 @@
     "import:off": "tsx scripts/import/off.ts",
     "import:swiss": "tsx scripts/import/swiss.ts",
     "import:dsld": "tsx scripts/import/dsld.ts",
-    "import:swiss-names": "tsx scripts/import/swiss-names.ts"
+    "import:swiss-names": "tsx scripts/import/swiss-names.ts",
+    "import:tfda": "tsx scripts/import/tfda.ts",
+    "import:csv": "tsx scripts/import/csv.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.337",

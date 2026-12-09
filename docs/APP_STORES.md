@@ -39,7 +39,7 @@ does nothing, so the web app and PWA are unchanged.
 | **Apple Health**: the day's energy, protein, carbohydrates, fat, saturated fat, sugar, fibre, sodium, caffeine and water written as dietary samples (one per value and day, replaced when the day changes, removed when it is emptied; nothing read). Behind a switch, off by default | `OnHealthPlugin.swift`, `lib/client/appleHealth.ts`, Settings → iPhone app |
 | **Supplement dose reminders as local notifications** at the planned times (web push does not exist in a web view): one per time and weekday, naming what is due, rebuilt from the stack whenever it loads | `lib/client/nativeReminders.ts`, Settings → Notifications → *Remind me of doses* |
 | **Haptics** (Taptic Engine) on swipes, pull to refresh and a found barcode | `lib/client/haptics.ts` |
-| **Server picker + offline screen** bundled in the app, in seven languages | `mobile/shell` |
+| **Server picker + offline screen** bundled in the app, in nine languages | `mobile/shell` |
 
 What does **not** work in the app (and why):
 
@@ -81,7 +81,7 @@ Build it locally (Linux is fine up to `cap sync`; it skips `pod install`):
 cd mobile && npm ci && npm run build:mobile
 ```
 
-Tests: `tests/unit/mobile-shell.test.ts` (addresses, health answers, the picker's seven languages),
+Tests: `tests/unit/mobile-shell.test.ts` (addresses, health answers, the picker's nine languages),
 `tests/unit/native-app.test.ts` (bridge, Apple Health values and writes, dose reminders, scanner
 formats), `tests/integration/iphone-app.test.ts` (a real server's health answer and a real diary
 day as Apple Health values).

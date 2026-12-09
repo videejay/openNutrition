@@ -16,6 +16,7 @@ vi.mock('@/server/publicFetch', async (orig) => {
 })
 
 import { call, freshDb, signUp } from '../helpers'
+import { PATCH as updateMe } from '@/app/api/v1/me/route'
 import { POST as importRecipe } from '@/app/api/v1/recipes/import/route'
 import { upsertFoods } from '@/modules/foods/service'
 import type { NormalizedFood } from '@/modules/sources/types'
@@ -37,6 +38,7 @@ beforeAll(async () => {
     base({ sourceId: 'o', name: 'Oats, rolled', nutrients: { energy: 379, protein: 13 } }),
     base({ sourceId: 'e', name: 'Egg, whole, raw', nutrients: { energy: 143, protein: 12.6 }, servings: [{ id: 'p1', label: '1 large', quantity: 50, unit: 'g' }] }),
     base({ sourceId: 'm', name: 'Milk, whole', basisUnit: 'ml', nutrients: { energy: 61, protein: 3.2 } }),
+    base({ sourceId: 'c', name: 'Chicken, breast, raw', nutrients: { energy: 165, protein: 31 } }),
   ])
 })
 afterAll(() => h.close())
@@ -59,6 +61,13 @@ describe('recipe import from a link', () => {
     expect(r.json.ingredients.map((i: { food: { name: string } | null }) => i.food?.name)).toEqual(['Oats, rolled', 'Egg, whole, raw', 'Milk, whole'])
     expect(r.json.ingredients[1]).toMatchObject({ amount: 2, unit: 'serving:p1' })
     expect((await call(importRecipe, 'POST', '/x', { cookie: alice.cookie, body: { text: 'Sauce:' } })).status).toBe(422)
+  })
+  it('uses the Chinese user locale for the food lookup and keeps single-character ingredients', async () => {
+    expect((await call(updateMe, 'PATCH', '/x', { cookie: alice.cookie, body: { locale: 'zh-Hans' } })).status).toBe(200)
+    const r = await call(importRecipe, 'POST', '/x', { cookie: alice.cookie, body: { text: '1、鸡胸肉 200克\n2、盐' } })
+    expect(r.status).toBe(200)
+    expect(r.json.ingredients[0]).toMatchObject({ food: { name: 'Chicken, breast, raw' }, amount: 200, unit: 'g' })
+    expect(r.json.ingredients[1]).toMatchObject({ food: null, line: '盐' })
   })
   it('never fetches into private networks', async () => {
     for (const url of ['http://127.0.0.1/x', 'http://192.168.1.159/', 'https://evil.example/r', 'file:///etc/passwd']) {

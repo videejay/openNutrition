@@ -14,6 +14,7 @@ import { DELETE as delRecipe, GET as getRecipe, PUT as putRecipe } from '@/app/a
 import { GET as savedMeals, POST as saveMeal } from '@/app/api/v1/saved-meals/route'
 import { POST as logMeal } from '@/app/api/v1/saved-meals/[id]/log/route'
 import { DELETE as delMeal } from '@/app/api/v1/saved-meals/[id]/route'
+import { PATCH as patchMe } from '@/app/api/v1/me/route'
 import { upsertFoods } from '@/modules/foods/service'
 import { foods } from '@/db/schema'
 import type { NormalizedFood } from '@/modules/sources/types'
@@ -167,6 +168,44 @@ describe('saved meals', () => {
     expect((await call(logMeal, 'POST', '/x', { cookie: bob.cookie, params: { id: s.json.meal.id }, body: { date: '2026-10-09', mealSlot: 'breakfast' } })).status).toBe(404)
     expect((await call(saveMeal, 'POST', '/x', { cookie: bob.cookie, body: { name: 'Steal', entryIds: ids } })).status).toBe(404)
     expect((await call(delMeal, 'DELETE', '/x', { cookie: alice.cookie, params: { id: s.json.meal.id } })).status).toBe(200)
+  })
+})
+
+describe('meal plan', () => {
+  it('links entries to their saved meal, keeps the plan tidy and drops a deleted meal from it', async () => {
+    const d = await call(day, 'GET', '/x', { cookie: alice.cookie, params: { date: D } })
+    const ids = d.json.meals.find((m: { id: string }) => m.id === 'breakfast').entries.map((e: { id: string }) => e.id)
+    const s = await call(saveMeal, 'POST', '/x', { cookie: alice.cookie, body: { name: 'Plan breakfast', entryIds: ids } })
+    const mealId = s.json.meal.id
+    // the entries it was made from count as that meal, so planned on their day it shows as eaten
+    const again = await call(day, 'GET', '/x', { cookie: alice.cookie, params: { date: D } })
+    expect(again.json.meals.find((m: { id: string }) => m.id === 'breakfast').entries.every((e: { savedMealId: string }) => e.savedMealId === mealId)).toBe(true)
+    // ticked on another day: the logged entries carry the meal too
+    const l = await call(logMeal, 'POST', '/x', { cookie: alice.cookie, params: { id: mealId }, body: { date: '2026-10-12', mealSlot: 'breakfast' } })
+    expect(l.json.entries.every((e: { savedMealId: string }) => e.savedMealId === mealId)).toBe(true)
+
+    // repeats merge, weekdays come once each and sorted, a line without days goes
+    const p = await call(patchMe, 'PATCH', '/x', {
+      cookie: alice.cookie,
+      body: { settings: { mealPlan: [
+        { id: 'a1', mealId, slot: 'breakfast', days: [5, 1, 1] },
+        { id: 'a2', mealId, slot: 'breakfast', days: [3] },
+        { id: 'a3', mealId, slot: 'lunch', days: [] },
+      ] } },
+    })
+    expect(p.status).toBe(200)
+    expect(p.json.user.settings.mealPlan).toEqual([{ id: 'a1', mealId, slot: 'breakfast', days: [1, 3, 5] }])
+    expect((await call(patchMe, 'PATCH', '/x', { cookie: alice.cookie, body: { settings: { mealPlan: [{ id: 'a1', mealId, slot: 'breakfast', days: [7] }] } } })).status).toBe(400)
+    expect((await call(patchMe, 'PATCH', '/x', { cookie: alice.cookie, body: { settings: { mealPlan: [{ id: 'a1', mealId: 'nope', slot: 'breakfast', days: [1] }] } } })).status).toBe(400)
+
+    // the saved meal deleted: it leaves the plan, the entries stay and just lose the link
+    expect((await call(delMeal, 'DELETE', '/x', { cookie: alice.cookie, params: { id: mealId } })).status).toBe(200)
+    const me = await call(patchMe, 'PATCH', '/x', { cookie: alice.cookie, body: {} })
+    expect(me.json.user.settings.mealPlan).toEqual([])
+    const after = await call(day, 'GET', '/x', { cookie: alice.cookie, params: { date: '2026-10-12' } })
+    const b = after.json.meals.find((m: { id: string }) => m.id === 'breakfast').entries
+    expect(b.length).toBe(ids.length)
+    expect(b.every((e: { savedMealId: string | null }) => e.savedMealId === null)).toBe(true)
   })
 })
 

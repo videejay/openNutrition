@@ -788,6 +788,31 @@
         "ALTER TABLE insulin_doses ADD source TEXT DEFAULT 'manual' NOT NULL, ADD external_id VARCHAR(255) NULL",
         "CREATE UNIQUE INDEX insulin_doses_user_external_uq ON insulin_doses(user_id, external_id)"
       ]
+    },
+    {
+      "id": "0005-zh-hans-locale",
+      "author": "opennutrition",
+      "filename": "db/changelog/0005-search-text-han/changelog.yaml",
+      "md5sum": "9:597c9ae02d5489335f154a3187271ff9",
+      "description": "",
+      "comments": "Accounts saved with a bare zh (or a region tag) move to the script subtag the app uses (upstream 0021).",
+      "baseline": false,
+      "statements": [
+        "UPDATE users SET locale = 'zh-Hans' WHERE lower(locale) IN ('zh', 'zh-cn', 'zh-sg', 'zh-hans')"
+      ]
+    },
+    {
+      "id": "0006-saved-meal-entry",
+      "author": "opennutrition",
+      "filename": "db/changelog/0006-saved-meal-entry.yaml",
+      "md5sum": "9:fec52a644faa9dcef0511458d5d3772d",
+      "description": "",
+      "comments": "",
+      "baseline": false,
+      "statements": [
+        "ALTER TABLE diary_entries ADD saved_meal_id CHAR(36) NULL",
+        "ALTER TABLE diary_entries ADD CONSTRAINT diary_entries_saved_meal_id_saved_meals_id_fk FOREIGN KEY (saved_meal_id) REFERENCES saved_meals (id) ON UPDATE NO ACTION ON DELETE SET NULL"
+      ]
     }
   ]
 }

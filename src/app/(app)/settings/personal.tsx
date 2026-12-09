@@ -18,6 +18,7 @@ import { TODAY_ALWAYS, TODAY_CARDS, isDefaultToday, moveCard, optionalCardOn, to
 import type { MessageKey } from '@/i18n'
 import { SettingsLink } from './sections'
 import { usePatchMe } from './usePatchMe'
+import { STATS_CARDS, isDefaultStats, moveStatsCard, statsHidden, statsOrder, statsVisible, type StatsCard } from '@/lib/statsLayout'
 
 // --------------------------------------------------------------------- look --
 
@@ -29,6 +30,7 @@ export function LookPage() {
   const listed = TODAY_CARDS.filter((id) => optionalCardOn(id, user.settings))
   const hidden = todayHidden(user.settings.today)
   const shown = listed.filter((id) => !hidden.has(id)).length
+  const statsShown = statsVisible(user.settings.stats).length
 
   function pickAccent(id: AccentId) {
     // on the page at once; the account follows (and brings it to the other devices)
@@ -73,6 +75,7 @@ export function LookPage() {
 
       <Section>
         <SettingsLink id="today" value={t('today.custom.count', { n: shown, of: listed.length })} />
+        <SettingsLink id="stats" value={t('today.custom.count', { n: statsShown, of: STATS_CARDS.length })} />
       </Section>
     </>
   )
@@ -196,6 +199,64 @@ export function TodaySettingsPage() {
 
       <Section>
         <button type="button" className="lrow tap acc" disabled={isDefaultToday(conf)} onClick={() => void save(null).then(() => toast(t('today.custom.resetDone')))}>
+          <span className="lrow-i"><Icon name="undo" /></span>
+          <span className="lrow-t">{t('today.custom.reset')}</span>
+        </button>
+      </Section>
+    </>
+  )
+}
+
+// -------------------------------------------------------------------- stats --
+
+/** the existing heading of each Stats card, so the list says what the screen says */
+const STATS_NAME: Record<StatsCard, MessageKey> = {
+  tiles: 'stats.custom.card.tiles',
+  links: 'stats.custom.card.links',
+  heatmap: 'insights.heatmap',
+  calories: 'insights.calories',
+  macros: 'insights.macros',
+  averages: 'insights.weekly',
+  drinks: 'drinks.title',
+  micros: 'insights.micros',
+  supplements: 'insights.supplements',
+  patterns: 'pattern.title',
+  weight: 'insights.weight',
+  measurements: 'measure.title',
+}
+
+/** Settings, Look & Today, Stats screen (#47): show, hide and order the cards of Stats. Saved with every tap. */
+export function StatsSettingsPage() {
+  const { t, user } = useApp()
+  const patch = usePatchMe()
+  const [conf, setConf] = useState(user.settings.stats ?? null)
+  const order = statsOrder(conf)
+  const hidden = statsHidden(conf)
+  const name = (id: StatsCard) => t(STATS_NAME[id])
+
+  function save(next: { order: StatsCard[]; hidden: StatsCard[] } | null) {
+    setConf(next)
+    return patch({ settings: { stats: next } })
+  }
+  const move = (id: StatsCard, dir: -1 | 1) => void save({ order: moveStatsCard(order, id, dir), hidden: [...hidden] })
+  const show = (id: StatsCard, on: boolean) => void save({ order, hidden: on ? [...hidden].filter((x) => x !== id) : [...hidden, id] })
+
+  return (
+    <>
+      <Section footer={t('stats.custom.hint')}>
+        {order.map((id, i) => (
+          <div key={id} className={'lrow td-row' + (hidden.has(id) ? ' off' : '')}>
+            <span className="lrow-m"><span className="lrow-t">{name(id)}</span></span>
+            <span className="td-ctl">
+              <Switch checked={!hidden.has(id)} onChange={(v) => show(id, v)} label={t('today.custom.show', { name: name(id) })} />
+              <button type="button" className="iconbtn up" disabled={i === 0} onClick={() => move(id, -1)} aria-label={t('today.custom.up', { name: name(id) })}><Icon name="chevronDown" /></button>
+              <button type="button" className="iconbtn" disabled={i === order.length - 1} onClick={() => move(id, 1)} aria-label={t('today.custom.down', { name: name(id) })}><Icon name="chevronDown" /></button>
+            </span>
+          </div>
+        ))}
+      </Section>
+      <Section>
+        <button type="button" className="lrow tap acc" disabled={isDefaultStats(conf)} onClick={() => void save(null).then(() => toast(t('stats.custom.resetDone')))}>
           <span className="lrow-i"><Icon name="undo" /></span>
           <span className="lrow-t">{t('today.custom.reset')}</span>
         </button>

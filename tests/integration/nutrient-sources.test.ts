@@ -20,6 +20,8 @@ beforeAll(async () => {
     { ...base, source: 'usda', sourceId: '3', name: 'Spices, thyme, dried', category: 'Spices and Herbs', nutrients: { energy: 276, iron: 124 } },
     { ...base, source: 'usda', sourceId: '4', name: 'Cereal, fortified with iron', category: null, nutrients: { energy: 380, iron: 45 } },
     { ...base, source: 'swiss', sourceId: 'g2', name: 'Guetzli, Schokolade', category: 'Süssigkeiten/Guetzli', nutrients: { energy: 500, iron: 9 } },
+    { ...base, source: 'tfda', sourceId: 'E1', name: 'Amaranth, raw', names: { 'zh-TW': '莧菜' }, category: '蔬菜類', nutrients: { energy: 30, iron: 2 } },
+    { ...base, source: 'tfda', sourceId: 'S1', name: 'Five-spice powder', category: '調味料及香辛料類', nutrients: { energy: 300, iron: 30 } },
   ] as NormalizedFood[])
   await call(add, 'POST', '/x', { cookie: ida.cookie, body: { date: TODAY, mealSlot: 'lunch', custom: { name: 'Lentil curry', nutrients: { energy: 450, iron: 6 } }, amount: 1, unit: 'serving', sourceKind: 'custom' } })
 })
@@ -30,7 +32,7 @@ describe('good sources of a nutrient', () => {
     const r = await call(sources, 'GET', `/x?nutrient=iron&date=${TODAY}`, { cookie: ida.cookie })
     expect(r.status).toBe(200)
     expect(r.json.mine).toEqual([expect.objectContaining({ name: 'Lentil curry', perPortion: 6, times: 1 })])
-    expect(r.json.catalogue.map((f: { name: string }) => f.name)).toEqual(['Liver, beef', 'Spinat, roh'])
+    expect(r.json.catalogue.map((f: { name: string }) => f.name)).toEqual(['Liver, beef', 'Spinat, roh', 'Amaranth, raw'])
   })
   it('per 100 kcal favours the lean source', async () => {
     const r = await call(sources, 'GET', `/x?nutrient=iron&per=100kcal&date=${TODAY}`, { cookie: ida.cookie })

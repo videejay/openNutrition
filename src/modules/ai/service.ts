@@ -105,7 +105,7 @@ const plainWords = (s: string) =>
  * cooked, so its dry entry and its flour are left out unless the model says it is dry; for
  * other foods the entry in the same state (cooked or raw) as the guess comes first.
  */
-export async function matchCandidate(db: Db, userId: string, c: Pick<AiCandidate, 'name' | 'searchTerms'>): Promise<Food[]> {
+export async function matchCandidate(db: Db, userId: string, c: Pick<AiCandidate, 'name' | 'searchTerms'> & { label?: string | null }): Promise<Food[]> {
   const guess = [c.name, ...c.searchTerms]
   const all = [...new Set(guess.flatMap(stems))]
   const heads = all.filter((st) => !MODIFIERS.has(st))
@@ -122,6 +122,17 @@ export async function matchCandidate(db: Db, userId: string, c: Pick<AiCandidate
     // a staple needs a cooked or canned entry: "white rice, long grain, unenriched" is dry without saying so
     return !staple || COOKED.test(words.join(' ')) || READY.test(words.join(' '))
   }
+  // your own foods first (#69): the 2% tvorog you saved beats a catalogue entry with a similar
+  // name. They are often named in your own language, so the everyday name (label) is searched too,
+  // and its best hit counts without the English head-word check.
+  const own = new Map<string, Food>()
+  const label = c.label?.trim()
+  for (const q of [...new Set([label, ...guess].filter((x): x is string => !!x))].slice(0, 4)) {
+    const r = await searchFoods(db, userId, { q, page: 1, pageSize: 6, sort: 'relevance', complete: false, mine: true, source: undefined, hasBarcode: undefined })
+    const hits = q === label && label !== c.name ? r.items.slice(0, 1) : r.items.filter(related)
+    for (const f of hits) own.set(f.id, f)
+    if (own.size) break
+  }
   const seen = new Map<string, Food>()
   for (const q of guess.slice(0, 4)) {
     const r = await searchFoods(db, userId, { q, page: 1, pageSize: 6, sort: 'relevance', complete: false, mine: false, source: undefined, hasBarcode: undefined })
@@ -137,7 +148,7 @@ export async function matchCandidate(db: Db, userId: string, c: Pick<AiCandidate
     if (saysDry) return raw ? 0 : cooked ? 2 : 1
     return 1
   }
-  return [...seen.values()].sort((a, b) => rank(a) - rank(b)).slice(0, 5)
+  return [...own.values(), ...[...seen.values()].filter((f) => !own.has(f.id)).sort((a, b) => rank(a) - rank(b))].slice(0, 5)
 }
 
 export async function purgeExpiredPhotos(db: Db) {

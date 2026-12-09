@@ -1,5 +1,6 @@
 import Capacitor
 import UIKit
+import WebKit
 
 /**
  * The app's own bridge view controller (Main.storyboard). Capacitor only loads the plugins
@@ -22,5 +23,38 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(OnHealthPlugin())
         bridge?.registerPluginInstance(OnFilesPlugin())
         bridge?.registerPluginInstance(OnScanPlugin())
+        stopFocusZoom()
+    }
+
+    /**
+     * iOS zooms in on a text field under 16px and stays zoomed (#65, TestFlight): the page slid
+     * under the status bar and was cut on the right. The page caps the viewport itself
+     * (stopIosFocusZoom in src/lib/client/display.ts), but a server on an older version does not,
+     * and React may put its own viewport tag back after hydration. So the app adds
+     * maximum-scale=1 to every viewport tag on every page, and keeps doing it when the tag changes.
+     */
+    private func stopFocusZoom() {
+        let js = """
+        (function () {
+          function cap() {
+            var tags = document.querySelectorAll('meta[name="viewport"]');
+            if (!tags.length && document.head) {
+              var m = document.createElement('meta');
+              m.name = 'viewport';
+              m.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+              document.head.appendChild(m);
+              tags = [m];
+            }
+            for (var i = 0; i < tags.length; i++) {
+              var c = tags[i].getAttribute('content') || '';
+              if (!/maximum-scale/.test(c)) tags[i].setAttribute('content', c ? c + ', maximum-scale=1' : 'width=device-width, initial-scale=1, maximum-scale=1');
+            }
+          }
+          cap();
+          if (document.head) new MutationObserver(cap).observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['content'] });
+        })();
+        """
+        let script = WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+        webView?.configuration.userContentController.addUserScript(script)
     }
 }

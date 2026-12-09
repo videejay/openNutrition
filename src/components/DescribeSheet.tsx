@@ -18,6 +18,8 @@ import { foodName } from '@/lib/client/foodName'
 import { nutrientsFor } from '@/lib/nutrients/calc'
 import type { Food } from '@/lib/client/types'
 import { speechLocale } from '@/i18n/locales'
+import { aiPrompt, parsePasted } from '@/lib/aiText'
+import { copyText } from '@/lib/client/clipboard'
 
 interface Item {
   key: string
@@ -29,6 +31,8 @@ interface Item {
   on: boolean
   /** the AI's own numbers for the whole amount, for a food the catalogue does not have */
   estimate?: { name: string; grams: number | null; nutrients: Record<string, number> } | null
+  /** from an answer pasted out of the person's own AI chat */
+  pasted?: boolean
 }
 
 type Recognition = { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void }
@@ -77,6 +81,13 @@ function DescribeBody({ onClose, date, meal }: { onClose: () => void; date: stri
   }
 
   async function find() {
+    // an answer pasted from the person's own AI chat: its numbers as they are, no search, no AI here
+    const pasted = parsePasted(text)
+    if (pasted) {
+      setByAi(false)
+      setItems(pasted.map((p) => ({ key: uuid(), line: p.name, query: p.name, food: null, amount: null, unit: 'serving', on: true, pasted: true, estimate: { name: p.name, grams: p.grams, nutrients: p.nutrients } })))
+      return
+    }
     setBusy(true)
     try {
       const r = await api<{ items: Omit<Item, 'key' | 'on'>[]; ai?: boolean; aiError?: string | null }>('/api/v1/foods/describe', { body: { text, ai: aiOn } })
@@ -110,7 +121,7 @@ function DescribeBody({ onClose, date, meal }: { onClose: () => void; date: stri
         // not in the catalogue: the AI's numbers for the whole portion, as one estimated entry
         else await api('/api/v1/diary/entries', { hint: { name: i.estimate!.name, nutrients: i.estimate!.nutrients }, body: { date, mealSlot: meal, custom: { name: i.estimate!.name, nutrients: i.estimate!.nutrients }, amount: 1, unit: 'serving', sourceKind: 'custom', estimated: true } })
       }
-      invalidate('/api/v1/diary/', '/api/v1/foods/recent', '/api/v1/analytics/')
+      invalidate('/api/v1/diary/', '/api/v1/foods/recent', '/api/v1/foods/frequent', '/api/v1/analytics/')
       toast(t('add.multiLogged', { n: chosen.length }))
       onClose()
       router.push(date === localISO() ? '/' : `/?date=${date}`)
@@ -119,6 +130,14 @@ function DescribeBody({ onClose, date, meal }: { onClose: () => void; date: stri
     } finally {
       setBusy(false)
     }
+  }
+  async function copyPrompt() {
+    let language = 'English'
+    try {
+      language = new Intl.DisplayNames(['en'], { type: 'language' }).of(user.locale) ?? language
+    } catch {}
+    const ok = await copyText(aiPrompt(language))
+    toast(ok ? t('describe.promptCopied') : t('common.copyFailed'), !ok)
   }
   const set = (key: string, patch: Partial<Item>) => setItems((s) => s?.map((x) => (x.key === key ? { ...x, ...patch } : x)) ?? s)
 
@@ -136,6 +155,12 @@ function DescribeBody({ onClose, date, meal }: { onClose: () => void; date: stri
         <button className="btn tinted" disabled={busy || text.trim().length < 2} onClick={() => void find()}>{busy && !items ? t(aiOn ? 'describe.thinking' : 'common.loading') : t(aiOn ? 'describe.findAi' : 'describe.find')}</button>
       </div>
       <p className="small muted mt-2">{t(aiOn ? 'describe.hintAi' : 'describe.hint')}</p>
+      {!items && (
+        <div className="flex items-center gap-2 mt-2">
+          <span className="small muted flex-1">{t('describe.pasteHint')}</span>
+          <button type="button" className="btn tinted xs !w-auto shrink-0" onClick={() => void copyPrompt()}><Icon name="copy" /> {t('describe.copyPrompt')}</button>
+        </div>
+      )}
 
       {items && (
         <section className="sect-b !bg-surface mt-3" aria-label={t('describe.found')}>
@@ -161,7 +186,7 @@ function DescribeBody({ onClose, date, meal }: { onClose: () => void; date: stri
                   <input type="checkbox" checked={i.on} onChange={(e) => set(i.key, { on: e.target.checked })} aria-label={i.estimate.name} />
                   <span className="min-w-0">
                     <span className="block truncate">{i.estimate.name}</span>
-                    <span className="block small muted truncate">{t('describe.estimate')}{i.estimate.grams ? ` · ${fmt.num(i.estimate.grams, 0)} g` : ''}</span>
+                    <span className="block small muted truncate">{t(i.pasted ? 'describe.pasted' : 'describe.estimate')}{i.estimate.grams ? ` · ${fmt.num(i.estimate.grams, 0)} g` : ''}</span>
                   </span>
                   <span className="desc-amt">
                     <button className="btn tinted xs" onClick={() => setPlacing(i)}>{t('recipe.find')}</button>

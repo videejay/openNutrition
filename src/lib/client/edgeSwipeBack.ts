@@ -5,7 +5,7 @@
 // (its fallback parent), and the gesture does exactly what that button does, by clicking it. No
 // button, no gesture: a tab root, anything behind an open sheet. So it never leaves the app.
 //
-// Only where nothing else does it: the home-screen web app on iOS (standalone, where Safari's
+// Only where nothing else does it: the iPhone app and the home-screen web app on iOS (standalone, where Safari's
 // edge swipe is gone) and Android (where Chrome has no in-page back swipe; with gesture navigation
 // the system takes the edge first, and its back lands on the same page stack). A Safari tab has
 // its own swipe, which this would fight.
@@ -19,6 +19,8 @@
 // otherwise it springs back. With reduced motion nothing moves: the same decision, then just the
 // navigation. Right-to-left mirrors all of it.
 
+import { isNativeApp } from './native'
+
 export const EDGE_PX = 20 // how close to the edge a back swipe must start
 export const SLOP_PX = 10 // movement before the gesture decides sideways or not
 export const COMMIT_FRACTION = 1 / 3
@@ -30,8 +32,9 @@ const SHADE = 0.35 // its dimming at the start of the swipe
 /* ---------- pure decisions ---------- */
 
 /** Whether this device gets the gesture at all. */
-export function edgeSwipeEnabled({ ios, android, standalone }: { ios: boolean; android: boolean; standalone: boolean }) {
-  return android || (ios && standalone)
+export function edgeSwipeEnabled({ ios, android, standalone, native = false }: { ios: boolean; android: boolean; standalone: boolean; native?: boolean }) {
+  // the iPhone app's web view has no back swipe of its own either (#44)
+  return android || (ios && (standalone || native))
 }
 
 export function detectPlatform(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>) {
@@ -122,7 +125,7 @@ export function installEdgeSwipeBack(win: Window, hooks: EdgeSwipeHooks, opts: {
     try {
       standalone = !!(win.matchMedia?.('(display-mode: standalone)').matches || (win.navigator as Navigator & { standalone?: boolean }).standalone === true)
     } catch {}
-    enabled = edgeSwipeEnabled({ ...detectPlatform(win.navigator), standalone })
+    enabled = edgeSwipeEnabled({ ...detectPlatform(win.navigator), standalone, native: isNativeApp() })
   }
 
   let g: Gesture | null = null

@@ -1,3 +1,5 @@
+import { ZH_HANT } from './terms-zh'
+
 // German food words -> the English words USDA and most Open Food Facts records use. The
 // catalogue is largely English; with this a German search ("Haferflocken", "Hähnchenbrust",
 // "Vollmilch") still finds "Oats", "Chicken breast", "Milk, whole". Keys are search keys
@@ -100,6 +102,94 @@ const VI: Record<string, string[]> = {
   nhan: ['longans'], vai: ['litchis'], muoi: ['salt'], duong: ['sugar'], bia: ['beer'], tra: ['tea'], phe: ['coffee'], kem: ['ice cream'],
 }
 
+// Chinese food words -> English, for the same reason. Chinese has no spaces between words, so a search is one
+// long run of Han characters ("鸡胸肉") that no single dictionary entry covers: chineseFor walks the run and
+// longest-matches the words below. Everything matched in that run is an alternative for the SAME search word,
+// never a new one: searchFoods ANDs words, so cutting "鸡胸肉" into "鸡胸" and "肉" would demand both.
+const ZH: Record<string, string[]> = {
+  // grains, noodles, bread
+  米: ['rice'], 大米: ['rice'], 米饭: ['rice cooked'], 糙米: ['rice brown'], 糯米: ['rice glutinous'], 粥: ['rice porridge'], 白粥: ['rice porridge'],
+  面条: ['noodles'], 面: ['noodles', 'flour'], 挂面: ['noodles'], 拉面: ['noodles'], 米粉: ['rice noodles'], 米线: ['rice noodles'], 河粉: ['rice noodles'], 粉丝: ['vermicelli'],
+  意面: ['pasta'], 意大利面: ['pasta'], 通心粉: ['pasta'], 面包: ['bread'], 吐司: ['bread white', 'toast'], 全麦面包: ['bread whole wheat'],
+  馒头: ['steamed bun'], 包子: ['steamed bun'], 小笼包: ['steamed bun'], 饺子: ['dumplings'], 馄饨: ['wonton'], 烧麦: ['dumplings'], 春卷: ['spring roll'], 油条: ['fried dough'], 年糕: ['rice cake'], 汤圆: ['rice balls'],
+  燕麦: ['oats'], 麦片: ['cereal flakes', 'oats'], 玉米: ['corn'], 小米: ['millet'], 大麦: ['barley'], 荞麦: ['buckwheat'], 面粉: ['flour'], 全麦面粉: ['flour whole wheat'],
+  土豆: ['potato'], 马铃薯: ['potato'], 红薯: ['sweet potato'], 山药: ['yam'], 芋头: ['taro'],
+  // meat, fish, eggs, tofu
+  鸡: ['chicken'], 鸡肉: ['chicken'], 鸡胸: ['chicken breast'], 鸡胸肉: ['chicken breast'], 鸡腿: ['chicken leg', 'chicken thigh'], 鸡翅: ['chicken wing'],
+  牛: ['beef'], 牛肉: ['beef'], 牛腩: ['beef brisket'], 牛排: ['steak'], 猪: ['pork'], 猪肉: ['pork'], 五花肉: ['pork belly'], 排骨: ['pork ribs', 'ribs'],
+  培根: ['bacon'], 火腿: ['ham'], 香肠: ['sausage'], 羊肉: ['lamb'], 羊: ['lamb'], 鸭: ['duck'], 鸭肉: ['duck'], 鹅: ['goose'], 兔肉: ['rabbit'],
+  肉馅: ['ground meat'], 肉末: ['ground meat'], 肉: ['meat'],
+  鱼: ['fish'], 三文鱼: ['salmon'], 金枪鱼: ['tuna'], 鳕鱼: ['cod'], 虾: ['shrimp'], 明虾: ['shrimp'], 蟹: ['crab'], 螃蟹: ['crab'], 鱿鱼: ['squid'], 蛤蜊: ['clam'], 牡蛎: ['oyster'],
+  鸡蛋: ['egg'], 蛋: ['egg'], 蛋白: ['egg white'], 蛋黄: ['egg yolk'],
+  豆腐: ['tofu'], 豆干: ['tofu firm'], 豆皮: ['tofu skin'], 豆浆: ['soymilk'], 毛豆: ['soybeans'], 豆: ['beans'],
+  // dairy
+  牛奶: ['milk'], 全脂牛奶: ['milk whole'], 脱脂牛奶: ['milk skim'], 酸奶: ['yogurt'], 奶酪: ['cheese'], 芝士: ['cheese'], 黄油: ['butter'], 奶油: ['cream'], 炼乳: ['condensed milk'], 奶粉: ['milk dry'],
+  // vegetables
+  蔬菜: ['vegetables'], 生菜: ['lettuce'], 白菜: ['cabbage chinese'], 卷心菜: ['cabbage'], 西兰花: ['broccoli'], 菜花: ['cauliflower'],
+  番茄: ['tomato'], 西红柿: ['tomato'], 黄瓜: ['cucumber'], 胡萝卜: ['carrot'], 洋葱: ['onion'], 大蒜: ['garlic'], 蒜: ['garlic'], 姜: ['ginger'], 生姜: ['ginger'],
+  辣椒: ['chili pepper'], 青椒: ['pepper sweet'], 甜椒: ['pepper sweet'], 茄子: ['eggplant'], 菠菜: ['spinach'], 芹菜: ['celery'], 韭菜: ['chinese chives'],
+  蘑菇: ['mushrooms'], 香菇: ['mushroom shiitake'], 木耳: ['mushroom wood ear'], 豌豆: ['peas'], 豆角: ['green beans'], 四季豆: ['green beans'],
+  南瓜: ['pumpkin'], 冬瓜: ['winter melon'], 西葫芦: ['zucchini'], 萝卜: ['radish'], 白萝卜: ['radish white'], 莲藕: ['lotus root'], 竹笋: ['bamboo shoots'],
+  海带: ['kelp'], 紫菜: ['seaweed'], 牛油果: ['avocado'], 鳄梨: ['avocado'], 芦笋: ['asparagus'], 甜菜: ['beets'],
+  // fruit
+  水果: ['fruit'], 苹果: ['apple'], 香蕉: ['banana'], 橙子: ['orange'], 橘子: ['tangerine', 'mandarin'], 柠檬: ['lemon'], 青柠: ['lime'], 葡萄: ['grapes'],
+  草莓: ['strawberries'], 蓝莓: ['blueberries'], 树莓: ['raspberries'], 樱桃: ['cherries'], 桃子: ['peach'], 梨: ['pear'], 西瓜: ['watermelon'], 哈密瓜: ['melon'],
+  菠萝: ['pineapple'], 芒果: ['mango'], 猕猴桃: ['kiwifruit'], 奇异果: ['kiwifruit'], 枣: ['dates'], 红枣: ['dates'], 无花果: ['figs'], 石榴: ['pomegranate'],
+  荔枝: ['litchis'], 龙眼: ['longans'], 柚子: ['grapefruit'], 李子: ['plum'], 杏: ['apricot'],
+  // nuts, seeds, oils
+  坚果: ['nuts'], 花生: ['peanuts'], 花生酱: ['peanut butter'], 杏仁: ['almonds'], 核桃: ['walnuts'], 腰果: ['cashew'], 榛子: ['hazelnuts'], 开心果: ['pistachio'],
+  瓜子: ['sunflower seeds'], 芝麻: ['sesame'], 奇亚籽: ['chia seeds'], 亚麻籽: ['flaxseed'],
+  油: ['oil'], 橄榄油: ['oil olive'], 花生油: ['oil peanut'], 菜籽油: ['oil canola'], 椰子油: ['oil coconut'], 芝麻油: ['oil sesame'], 猪油: ['lard'],
+  // sweets, drinks
+  糖: ['sugar'], 白糖: ['sugar'], 红糖: ['sugar brown'], 蜂蜜: ['honey'], 果酱: ['jam'], 巧克力: ['chocolate'], 可可: ['cocoa'], 蛋糕: ['cake'], 饼干: ['cookies'],
+  冰淇淋: ['ice cream'], 薯片: ['potato chips'], 爆米花: ['popcorn'], 糖果: ['candy'],
+  水: ['water'], 咖啡: ['coffee'], 茶: ['tea'], 绿茶: ['tea green'], 红茶: ['tea black'], 果汁: ['juice'], 橙汁: ['orange juice'], 苹果汁: ['apple juice'],
+  啤酒: ['beer'], 葡萄酒: ['wine'], 红酒: ['wine red'], 可乐: ['cola'], 汽水: ['soft drink'], 苏打水: ['water sparkling'], 运动饮料: ['sports drink'],
+  // everyday dishes
+  炒饭: ['rice fried'], 蛋炒饭: ['rice fried'], 炸鸡: ['chicken fried'], 汉堡: ['hamburger'], 披萨: ['pizza'], 薯条: ['french fries'], 沙拉: ['salad'],
+  汤: ['soup'], 鸡汤: ['soup chicken'], 火锅: ['hotpot'], 麻辣烫: ['hotpot'], 煎饼: ['pancake'], 卤肉饭: ['rice pork'], 盖浇饭: ['rice'],
+  寿司: ['sushi'], 三明治: ['sandwich'], 煎蛋: ['egg fried'], 荷包蛋: ['egg fried'], 水煮蛋: ['egg boiled'], 蒸蛋: ['egg steamed'],
+  // preparation and diet words
+  生: ['raw'], 熟: ['cooked'], 煮: ['boiled'], 炒: ['fried'], 烤: ['roasted', 'grilled'], 蒸: ['steamed'], 炸: ['fried'],
+  新鲜: ['fresh'], 冷冻: ['frozen'], 干: ['dried'], 脱脂: ['skim', 'nonfat'], 全脂: ['whole'], 低脂: ['low fat'], 无糖: ['unsweetened'], 加糖: ['sweetened'], 盐: ['salt'],
+}
+
+// Traditional (Taiwan) words; a word written the same in both scripts keeps the entry above
+for (const [k, v] of Object.entries(ZH_HANT)) if (!ZH[k]) ZH[k] = v
+
+/** Longest Chinese word in ZH, in characters: the most a run is worth looking at in one step. */
+const ZH_MAX = Object.keys(ZH).reduce((n, k) => Math.max(n, k.length), 2)
+const HAN = /[々㐀-䶿一-鿿豈-﫿]/
+
+/**
+ * English alternatives for one run of Han characters, longest word first: "鸡胸肉丝" matches 鸡胸肉, then 丝
+ * contributes nothing. No match at all returns nothing, and the search falls back to the run itself.
+ */
+export function chineseFor(run: string): string[] {
+  const out = new Set<string>()
+  for (let i = 0; i < run.length; ) {
+    let word = ''
+    for (let n = Math.min(ZH_MAX, run.length - i); n >= 2; n--) {
+      const candidate = run.slice(i, i + n)
+      if (ZH[candidate]) {
+        word = candidate
+        break
+      }
+    }
+    if (!word) {
+      // a single character is a word too ("鱼", "蛋", "米"), but only when nothing longer fits
+      if (ZH[run[i]]) word = run[i] as string
+      else {
+        i += 1
+        continue
+      }
+    }
+    for (const en of ZH[word]) out.add(en)
+    i += word.length
+  }
+  return [...out]
+}
+
 // keys with a trailing _ repeat a word already listed for another language; the plain key is the one people type
 for (const [k, v] of Object.entries(ROMANCE)) {
   const key = k.replace(/_$/, '').replace(/_/g, ' ')
@@ -122,8 +212,10 @@ export function vietnameseTokens(tokens: string[]): string[] {
   return tokens.filter((t, i) => !(t === 'thit' && VI_MEATS.has(tokens[i + 1] ?? '')))
 }
 
-/** The English alternatives for one search word, or none. `locale` 'vi' adds the Vietnamese words. */
+/** The English alternatives for one search word, or none. `locale` 'vi' adds the Vietnamese words, a Chinese locale the Chinese ones. */
 export function englishFor(token: string, locale?: string): string[] {
   if (locale === 'vi' && VI[token]) return VI[token]
+  // a Chinese run is looked up whole: "鸡胸肉" finds 鸡胸肉, then 鸡胸
+  if (locale && /^zh(-|$)/i.test(locale) && HAN.test(token)) return chineseFor(token)
   return DE[token] ?? DE[plain(token)] ?? []
 }

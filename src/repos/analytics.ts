@@ -12,11 +12,13 @@ export interface SourceQuery {
   wider: boolean
 }
 
-// Only foods people eat by the plate: the Swiss database's whole-food groups and the USDA survey
+// Only foods people eat by the plate: the Swiss and Taiwan databases' whole-food groups and the USDA survey
 // foods (FNDDS, the rows without a category: what people in the U.S. report eating). So thyme by the
 // spoon, Alaska Native specialities, fortified cereal, baby food or a branded bar never top the list.
 const SWISS_EVERYDAY = '^(Gemüse|Früchte/Früchte (frisch|gekocht)|Fleisch und Innereien|Fisch|Eier|Milch und Milchprodukte|Nüsse|Getreideprodukte, Hülsenfrüchte und Kartoffeln/(Hülsenfrüchte|Kartoffeln|Teigwaren|Sonstige)|Pflanzliche Proteinlieferanten und Alternativen zu tierischen Produkten/Pflanzliche Proteinlieferanten|Brote, Flocken und Frühstückscerealien/Flocken)'
 // a smaller catalogue (the bundled USDA Foundation foods) has no survey foods: then plain food groups
+// the Taiwan database's whole-food groups (TFDA), by their category names
+const TFDA_EVERYDAY = ['蔬菜類', '水果類', '肉類', '魚貝類', '蛋類', '乳品類', '豆類', '堅果及種子類', '菇類', '藻類', '穀物類']
 const USDA_GROUPS = '^(Vegetables|Fruits|Beef|Lamb|Poultry|Pork|Dairy and Egg|Legumes|Finfish|Cereal Grains|Nut and Seed)'
 const NOT_A_SOURCE_WORDS = 'dried|dehydrated|dry|powder|powdered|juice|baby|toddler|infant|formula|fortified|enriched|cereals?|bars?|shake|smoothie|supplement|extract|isolate|concentrate|bran|germ|spread|sweetened|flour|meal|oil|sauce|seasoning|nfs|ns as to|cookies?|cakes?|chips?|candy|chocolate|coffee|tea|instant|molasses|syrup|sandwich|ingredient|dressing|stew|stewed|style|pie|pizza|burger|jerky|sticks?|snacks?|crackers?|caviar|bear|beaver|escargot|yeast|soup|basil|parsley|cilantro'
 const NOT_A_SOURCE_GERMAN = 'pulver|getrocknet|gedorrt|mehl|kleie|saft|thymian|minze|petersilie|basilikum|texturiert'
@@ -115,7 +117,7 @@ export function analyticsRepo({ db, dialect, t }: RepoCtx) {
       const v = dialect.jsonNum(f.nutrients, code)
       const kcal = dialect.jsonNum(f.nutrients, 'energy')
       const score = per === '100kcal' ? sql`${v} / ${kcal} * 100` : v
-      const everyday = sql`((${f.source} = 'usda' and coalesce(${f.category}, '') = '') or (${f.source} = 'swiss' and ${dialect.regex(f.category, SWISS_EVERYDAY)}))`
+      const everyday = sql`((${f.source} = 'usda' and coalesce(${f.category}, '') = '') or (${f.source} = 'swiss' and ${dialect.regex(f.category, SWISS_EVERYDAY)}) or (${f.source} = 'tfda' and ${inArray(f.category, TFDA_EVERYDAY)}))`
       const groups: SQL = wider ? sql`(${everyday} or (${f.source} = 'usda' and ${dialect.regex(f.category, USDA_GROUPS)}))` : everyday
       const notASource = dialect.wordStart + '(' + NOT_A_SOURCE_WORDS + ')' + dialect.wordEnd + '|' + NOT_A_SOURCE_GERMAN
       const ranked = db

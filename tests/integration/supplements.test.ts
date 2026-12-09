@@ -191,3 +191,14 @@ describe('search keys of supplements stored before the đ fold', () => {
     expect(r.json.items.map((x: { id: string }) => x.id)).toContain(wheyId)
   })
 })
+
+describe('search keys of supplements stored before Han characters were kept', () => {
+  it.skipIf(testDbms === 'mariadb')('migration 0019 repairs them, folding the Latin part the same way', async () => {
+    await h.db.update(supplements).set({ name: '鱼油 Omega 3 Müsli', searchText: 'omega 3' }).where(eq(supplements.id, wheyId))
+    await runMigration(h.db, '0005-search-text-han/search_text_han.postgresql.sql')
+    const r = await call(search, 'GET', `/api/v1/supplements?q=${encodeURIComponent('鱼油')}`, { cookie: alice.cookie })
+    expect(r.json.items.map((x: { id: string }) => x.id)).toContain(wheyId)
+    const [row] = await h.db.select({ s: supplements.searchText }).from(supplements).where(eq(supplements.id, wheyId))
+    expect(row.s).toBe('鱼油 omega 3 musli biochem')
+  })
+})

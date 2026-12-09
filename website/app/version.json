@@ -1,18 +1,18 @@
 {
   "android": {
-    "version": "0.3.1",
-    "build": 9,
-    "url": "https://opennutrition.ch/app/openNutrition-0.3.1.apk",
-    "sha256": "054e12cf894468271a8b5ecefb649a83d47ecc26dd3e297bee95cf9eb0bf27c5",
-    "size": 26188077,
+    "version": "0.3.2",
+    "build": 10,
+    "url": "https://opennutrition.ch/app/openNutrition-0.3.2.apk",
+    "sha256": "acb72205c72a563961b3a64f2798f4cb27f633dfc01f4b673cebb1523eb83df5",
+    "size": 29142389,
     "minSdk": 24,
     "notes": {
-      "en": "Saving works on a home server over plain http.\nEdit and delete your own products and supplements.\nSign in on another device with a one-time code.\nProducts per serving, recipe ingredients by barcode, eggs start at one piece.\nImports from FatSecret and Lifesum, and Vietnamese.",
-      "de": "Speichern klappt auf dem Heimserver auch über http.\nEigene Produkte und Supplements bearbeiten und löschen.\nAuf einem anderen Gerät mit Einmalcode anmelden.\nProdukte pro Portion, Rezept-Zutaten per Barcode, Eier starten bei einem Stück.\nImport aus FatSecret und Lifesum, dazu Vietnamesisch.",
-      "fr": "L'enregistrement fonctionne sur un serveur maison en http.\nModifie et supprime tes propres produits et compléments.\nConnecte-toi sur un autre appareil avec un code à usage unique.\nProduits par portion, ingrédients de recette par code-barres, les œufs démarrent à une pièce.\nImports depuis FatSecret et Lifesum, et le vietnamien.",
-      "it": "Il salvataggio funziona su un server di casa anche in http.\nModifica ed elimina i tuoi prodotti e integratori.\nAccedi su un altro dispositivo con un codice monouso.\nProdotti per porzione, ingredienti delle ricette con il codice a barre, le uova partono da un pezzo.\nImport da FatSecret e Lifesum, e il vietnamita.",
-      "es": "Guardar funciona en un servidor de casa por http.\nEdita y borra tus propios productos y suplementos.\nInicia sesión en otro dispositivo con un código de un solo uso.\nProductos por ración, ingredientes de recetas por código de barras, los huevos empiezan en una pieza.\nImportación desde FatSecret y Lifesum, y vietnamita.",
-      "pt": "Guardar funciona num servidor em casa por http.\nEdita e apaga os teus próprios produtos e suplementos.\nInicia sessão noutro dispositivo com um código de uso único.\nProdutos por porção, ingredientes de receitas por código de barras, os ovos começam numa unidade.\nImportação do FatSecret e do Lifesum, e vietnamita."
+      "en": "Plan your meals on set weekdays and tick them off.\nRecent can sort by Most often. Search Open Food Facts in your country.\nMake a recipe from a meal, arrange Stats your way, copy your day for an AI chat.\nSetup in ft and lb. A food with gaps can be copied and filled in.\nChinese, Simplified and Traditional. iPhone zoom fixed.",
+      "de": "Mahlzeiten an festen Wochentagen planen und abhaken.\nZuletzt lässt sich nach Am häufigsten sortieren. Open Food Facts in deinem Land durchsuchen.\nRezept aus einer Mahlzeit, Statistik nach deinem Geschmack, Tag als Text für einen KI-Chat.\nEinrichtung auch in ft und lb. Lebensmittel mit Lücken kopieren und ergänzen.\nChinesisch, vereinfacht und traditionell. Zoom auf dem iPhone behoben.",
+      "fr": "Planifie tes repas certains jours de la semaine et coche-les.\nRécents peut trier par Les plus fréquents. Cherche dans Open Food Facts de ton pays.\nUne recette à partir d'un repas, les stats à ta façon, ta journée en texte pour un chat IA.\nConfiguration en ft et lb. Un aliment incomplet peut être copié et complété.\nChinois simplifié et traditionnel. Zoom de l'iPhone corrigé.",
+      "it": "Pianifica i pasti in giorni fissi della settimana e spuntali.\nRecenti si ordina anche per Più frequenti. Cerca su Open Food Facts nel tuo paese.\nUna ricetta da un pasto, le statistiche a modo tuo, la giornata come testo per una chat IA.\nConfigurazione in ft e lb. Un alimento con lacune si può copiare e completare.\nCinese semplificato e tradizionale. Zoom su iPhone corretto.",
+      "es": "Planifica tus comidas en días fijos y márcalas.\nRecientes puede ordenar por Más frecuentes. Busca en Open Food Facts de tu país.\nUna receta a partir de una comida, estadísticas a tu manera, tu día en texto para un chat de IA.\nConfiguración en ft y lb. Un alimento incompleto se puede copiar y completar.\nChino simplificado y tradicional. Zoom del iPhone arreglado.",
+      "pt": "Planeia as refeições em dias fixos e marca-as.\nRecentes pode ordenar por Mais frequentes. Pesquisa no Open Food Facts do teu país.\nUma receita a partir de uma refeição, estatísticas à tua maneira, o teu dia em texto para um chat de IA.\nConfiguração em ft e lb. Um alimento com falhas pode ser copiado e completado.\nChinês simplificado e tradicional. Zoom do iPhone corrigido."
     }
   }
 }

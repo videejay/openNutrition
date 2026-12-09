@@ -1,5 +1,7 @@
 // README hero (assets/readme/hero-{dark,light}.png, 2024 x 880): the app on three phones next to the
 // name, like openGym's. Uses the website screenshots (website/img/*-{dark,light}.webp) and Inter.
+// Also the GitHub social preview (assets/readme/social-preview.png, 1280 x 640, dark, square
+// corners): upload it by hand in the repository's Settings → General → Social preview.
 //   PW_CHROMIUM_PATH=… node scripts/readme/hero.mjs
 import { chromium } from '@playwright/test'
 import { readFileSync } from 'node:fs'
@@ -7,7 +9,7 @@ const root = new URL('../../', import.meta.url)
 const b64 = (p) => readFileSync(new URL(p, root)).toString('base64')
 const fontDir = process.env.INTER_DIR || '/root/homelab/hq/assets/fonts'
 const inter = (w) => readFileSync(`${fontDir}/inter-latin-${w}.woff2`).toString('base64')
-const page = (t) => {
+const page = (t, social = false) => {
   const dark = t === 'dark'
   const c = dark
     ? { bg: '#0c0e12', ink: '#f5f5f7', ink2: '#a1a1a6', lime: '#a3e635', limeInk: '#a3e635', tile: '#000', frame: '#1c1e22', edge: 'rgba(255,255,255,.14)', pill: 'rgba(255,255,255,.22)', screen: '#000' }
@@ -41,6 +43,7 @@ const page = (t) => {
   .p1{left:1000px;top:230px;transform:rotate(-4deg)}
   .p2{left:1290px;top:88px;z-index:2}
   .p3{left:1590px;top:230px;transform:rotate(4deg)}
+  ${social ? `body{width:2048px;height:1024px;background:${c.bg}}.card{border-radius:0;box-shadow:none}.left{top:150px;left:120px}.p1{top:300px;left:1010px}.p2{top:150px;left:1300px}.p3{top:300px;left:1600px}` : ''}
   </style></head><body><div class="card">
   <div class="left">
     <div class="icon"><img src="data:image/svg+xml;base64,${b64('assets/logo/opennutrition-mark.svg')}"></div>
@@ -60,5 +63,9 @@ for (const t of ['dark', 'light']) {
   await p.screenshot({ path: new URL(`assets/readme/hero-${t}.png`, root).pathname, omitBackground: true })
   await p.close()
 }
+const sp = await br.newPage({ viewport: { width: 2048, height: 1024 }, deviceScaleFactor: 0.625 })
+await sp.setContent(page('dark', true), { waitUntil: 'load' })
+await sp.waitForTimeout(300)
+await sp.screenshot({ path: new URL('assets/readme/social-preview.png', root).pathname })
 await br.close()
-console.log('hero written')
+console.log('hero and social preview written')

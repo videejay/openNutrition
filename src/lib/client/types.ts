@@ -16,8 +16,6 @@ export interface User {
     photoRetentionDays: number
     aiPhotoConsent: boolean
     showMicronutrients: string[]
-    /** preferred country for the Open Food Facts search (ISO code) */
-    offCountry?: string | null
     onboarded?: boolean
     targetWeightKg?: number | null
     nutrientRefs?: Partial<Record<string, number>>
@@ -26,6 +24,9 @@ export interface User {
     seenNews?: string
     accent?: string
     today?: { order: string[]; hidden: string[] } | null
+    stats?: { order: string[]; hidden: string[] } | null
+    offCountry?: string | null
+    mealPlan?: { id: string; mealId: string; slot: string; days: number[] }[]
     quietHours?: { enabled: boolean; from: string; to: string }
     proteinNudge?: { enabled: boolean; time: string }
     weighInReminder?: { enabled: boolean; time: string }
@@ -49,7 +50,7 @@ export interface User {
 
 export interface Food {
   id: string
-  source: 'usda' | 'off' | 'swiss' | 'user'
+  source: 'usda' | 'off' | 'swiss' | 'tfda' | 'csv' | 'user'
   sourceId: string
   name: string
   brand: string | null
@@ -80,6 +81,8 @@ export interface Food {
   updatedAt: string
   /** recent foods: the portion logged last */
   last?: { amount: number; unit: string; mealSlot: string }
+  /** how many times it was logged lately (the "Most often" list) */
+  times?: number
 }
 
 export interface Totals {
@@ -97,6 +100,8 @@ export interface Entry {
   mealSlot: string
   foodId: string | null
   recipeId: string | null
+  /** the saved meal it came from (a planned meal is eaten when one is there) */
+  savedMealId?: string | null
   sourceKind: string
   name: string
   brand: string | null

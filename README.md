@@ -122,7 +122,7 @@ read) and the two apps start talking about the same person:
   it uses the same search as typing, so it is instant. Rice and pasta on a plate count as cooked.
 - **Search that finds the everyday food**: "salmon" is not salmonberries, "chicken breast" is not fried and
   coated, duplicates show once, and what you log often rises to the top. Works in English, German, French,
-  Italian, Spanish, Portuguese and Vietnamese.
+  Italian, Spanish, Portuguese, Vietnamese and Chinese (Simplified and Traditional).
 - **Barcode scanner** with the camera, local catalogue first, then Open Food Facts, with **Nutri-Score and NOVA**.
 - **Label scanner**: photograph a nutrition table and the server's own AI fills in "Add a product".
 - **AI meal photos** (optional): local Ollama or an OpenAI-compatible endpoint; you confirm everything.
@@ -199,7 +199,7 @@ read) and the two apps start talking about the same person:
   like iPhone settings, and the **edge swipe back** (home-screen app on iPhone, Android) shows the page you
   came from under your finger, then lands right where you had scrolled to. Back always returns to the spot
   you left, tabs do not pile up in history, Increase Contrast and Reduce Motion are respected.
-- PWA, system/dark/light theme with your own accent colour, **English, German, French, Italian, Spanish, Portuguese and Vietnamese**, metric/imperial,
+- PWA, system/dark/light theme with your own accent colour, **English, German, French, Italian, Spanish, Portuguese, Vietnamese, Simplified and Traditional Chinese**, metric/imperial,
   kcal/kJ.
 
 

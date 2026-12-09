@@ -4,7 +4,7 @@
 // logged days; incomplete days say so in the tooltip and the table.
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useApp } from '@/components/AppProvider'
 import { DataTable } from '@/components/charts'
 import { Heatmap, type HeatDay } from '@/components/Heatmap'
@@ -24,6 +24,7 @@ import { lbToKg } from '@/lib/nutrients/units'
 import type { NutrientCode, NutrientMap } from '@/lib/nutrients/registry'
 import type { MessageKey } from '@/i18n'
 import { intlLocale } from '@/i18n/locales'
+import { STATS_RANGED, statsVisible, type StatsCard } from '@/lib/statsLayout'
 
 interface DayRow {
   date: string
@@ -152,133 +153,134 @@ export default function StatsPage() {
       {h.error && <ErrorBox error={h.error} onRetry={h.reload} t={t} stale={!!h.data} />}
       {!data && !h.error && <><Skeleton h={180} /><Skeleton h={160} /><Skeleton h={220} /></>}
 
-      {data && (
-        <div className="tiles">
-          <div className="tile"><div className="l"><Icon name="calendar" />{t('insights.tile.logged')}</div><div className="v">{data.consistency.loggedDays}<small> / {data.consistency.days}</small></div></div>
-          <div className="tile"><div className="l"><Icon name="flame" />{t('insights.tile.streak')}</div><div className="v">{data.consistency.currentStreak}<small> {t('insights.tile.days')}</small></div>{data.consistency.longestStreak > data.consistency.currentStreak && <div className="s">{t('insights.tile.longest', { n: data.consistency.longestStreak })}</div>}</div>
-          <div className="tile"><div className="l"><Icon name="chartLine" />{t('insights.tile.avgEnergy')}</div><div className="v">{avgEnergy !== null ? fmt.energyNum(avgEnergy) : '–'}<small> {fmt.energyUnit}</small></div></div>
-          <div className="tile"><div className="l"><Icon name="scale" />{t('insights.tile.weight')}</div><div className="v" style={{ fontSize: '1.375rem' }}>{wDelta === null ? '–' : `${wDelta > 0 ? '+' : ''}${fmt.num(fmt.weightValue(wDelta), 1)} ${fmt.weightUnit}`}</div></div>
-        </div>
-      )}
-
-      {/* the two deeper looks: what you burn (weekly check-in) and vitamins and minerals */}
-      <section className="sect">
-        <div className="sect-b">
-          <ExpenditureRow />
-          <Link href="/nutrients" className="lrow tap">
-            <span className="lrow-i" style={{ '--tint': 'var(--teal)' } as React.CSSProperties}><Icon name="leaf" /></span>
-            <span className="lrow-m"><span className="lrow-t">{t('nutr.statsRow')}</span><span className="lrow-s">{t('nutr.statsSub')}</span></span>
-            <span className="lrow-c"><Icon name="chevronRight" /></span>
-          </Link>
-        </div>
-      </section>
-
-      <section className="card" aria-labelledby="hm-h">
-        <h2 id="hm-h" className="h-ic"><Icon name="target" />{t('insights.heatmap')}</h2>
-        {rings.length > 1 && (
-          <div className="seg-range">
-            <Segmented value={heatMetric} onChange={setHeatMetric} options={rings.map((r) => ({ value: r.metric, label: <span className="text-[0.75rem]">{metricName(r.metric)}</span> }))} />
-          </div>
-        )}
-        {year.data ? (
-          <Heatmap
-            days={heatDays}
-            onDay={(d) => router.push(d === to ? '/' : `/?date=${d}`)}
-            monthName={monthName}
-            dayName={dayName}
-            title={(d) => `${fmt.date(d.date)}${d.goal && d.value !== undefined ? ` · ${Math.round((d.value / d.goal) * 100)} %` : d.logged ? ` · ${t('insights.logged')}` : ''}`}
-            less={t('insights.less')}
-            more={t('insights.more')}
-            overIsBad={heatMetric === 'energy' || heatMetric === 'fat' || heatMetric === 'carbohydrate'}
-            overLabel={t('insights.over')}
-          />
-        ) : (
-          <Skeleton h={110} />
-        )}
-      </section>
-
-      <div className="seg-range">
-        <Segmented value={range} onChange={setRange} label={t('insights.period')} options={RANGES.map((r) => ({ value: r, label: t(`insights.range.${r}` as MessageKey) }))} />
-      </div>
-      {nothing && <Empty icon="chartLine" title={t('insights.empty')}>{t('insights.emptyHint')}</Empty>}
-
-      {data && !nothing && (
-        <>
-          <section className="card" aria-labelledby="cal-h">
-            <h2 id="cal-h" className="h-ic"><Icon name="flame" />{t('insights.calories')} ({fmt.energyUnit})</h2>
-            <LineChart {...chart} points={calPts} h={160} unit={fmt.energyUnit} color={colorOf('energy')} goal={lastTargets?.energy ? fmt.energyValue(lastTargets.energy) : null} formatValue={(v) => fmt.num(Math.round(v), 0)} label={t('insights.calories')} />
-            {data.consistency.incompleteDays > 0 && <p className="small miss mt-2">{t('insights.incompleteDays', { n: data.consistency.incompleteDays })}</p>}
-            <DataTable
-              summary={t('insights.table')}
-              caption={t('insights.calories')}
-              columns={[t('common.date'), fmt.energyUnit, t('insights.target')]}
-              rows={logged.map((d) => [fmt.date(d.date), (d.food.energy !== undefined ? fmt.energyNum(d.food.energy) : '?') + (d.incomplete ? ` (${t('insights.incomplete')})` : ''), d.targets?.energy ? fmt.energyNum(d.targets.energy) : '–'])}
-            />
-          </section>
-
-          <section className="card" aria-labelledby="mac-h">
-            <h2 id="mac-h" className="h-ic"><Icon name="wheat" />{t('insights.macros')} (g)</h2>
-            <LineChart {...chart} points={macroAnchors} series={macroSeries} h={150} formatValue={(v) => fmt.num(Math.round(v), 0)} label={t('insights.macros')} />
-            <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 small">
-              {(['protein', 'carbohydrate', 'fat'] as const).map((c) => (
-                <span key={c} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-2 h-2 rounded-full" style={{ background: colorOf(c) }} />{t(`nutrient.${c}` as MessageKey)}</span>
-              ))}
+      {(() => {
+        const ranged = !!data && !nothing
+        const cards: Record<StatsCard, React.ReactNode> = {
+          tiles: data && (
+            <div className="tiles">
+              <div className="tile"><div className="l"><Icon name="calendar" />{t('insights.tile.logged')}</div><div className="v">{data.consistency.loggedDays}<small> / {data.consistency.days}</small></div></div>
+              <div className="tile"><div className="l"><Icon name="flame" />{t('insights.tile.streak')}</div><div className="v">{data.consistency.currentStreak}<small> {t('insights.tile.days')}</small></div>{data.consistency.longestStreak > data.consistency.currentStreak && <div className="s">{t('insights.tile.longest', { n: data.consistency.longestStreak })}</div>}</div>
+              <div className="tile"><div className="l"><Icon name="chartLine" />{t('insights.tile.avgEnergy')}</div><div className="v">{avgEnergy !== null ? fmt.energyNum(avgEnergy) : '–'}<small> {fmt.energyUnit}</small></div></div>
+              <div className="tile"><div className="l"><Icon name="scale" />{t('insights.tile.weight')}</div><div className="v" style={{ fontSize: '1.375rem' }}>{wDelta === null ? '–' : `${wDelta > 0 ? '+' : ''}${fmt.num(fmt.weightValue(wDelta), 1)} ${fmt.weightUnit}`}</div></div>
             </div>
-            <DataTable
-              summary={t('insights.table')}
-              caption={t('insights.macros')}
-              columns={[t('common.date'), t('nutrient.protein'), t('nutrient.carbohydrate'), t('nutrient.fat')]}
-              rows={logged.map((d) => [fmt.date(d.date), ...(['protein', 'carbohydrate', 'fat'] as const).map((c) => (d.food[c] !== undefined ? fmt.num(d.food[c]!, 0) : '?'))])}
-            />
-          </section>
-
-          <section className="card" aria-labelledby="avg-h">
-            <h2 id="avg-h" className="h-ic"><Icon name="chart" />{long ? t('insights.monthly') : t('insights.weekly')}</h2>
-            {avgs.filter((a) => a.loggedDays > 0).map((a) => {
-              const e = a.average.energy
-              const goal = lastTargets?.energy
-              return (
-                <div key={a.period} className="mrow per">
-                  <span className="nm">{periodName(a.period)}<span className="muted"> {a.loggedDays}/{a.days} {t('insights.tile.days')}{a.incompleteDays ? ' ●' : ''}</span></span>
-                  {/* the goal sits at the tick; the bar runs on past it, orange when well over */}
-                  <span className="bar goalbar">
-                    <i style={{ width: `${e !== undefined && goal ? Math.min(100, (e / (goal * 1.3)) * 100) : 0}%`, background: e !== undefined && goal && e > goal * 1.1 ? 'var(--orange)' : undefined }} />
-                    {goal ? <b style={{ left: `${100 / 1.3}%` }} /> : null}
-                  </span>
-                  <span className="v">{e !== undefined ? fmt.energy(e) : '?'}</span>
+          ),
+          links: (
+            <section className="sect">
+              <div className="sect-b">
+                <ExpenditureRow />
+                <Link href="/nutrients" className="lrow tap">
+                  <span className="lrow-i" style={{ '--tint': 'var(--teal)' } as React.CSSProperties}><Icon name="leaf" /></span>
+                  <span className="lrow-m"><span className="lrow-t">{t('nutr.statsRow')}</span><span className="lrow-s">{t('nutr.statsSub')}</span></span>
+                  <span className="lrow-c"><Icon name="chevronRight" /></span>
+                </Link>
+              </div>
+            </section>
+          ),
+          heatmap: (
+            <section className="card" aria-labelledby="hm-h">
+              <h2 id="hm-h" className="h-ic"><Icon name="target" />{t('insights.heatmap')}</h2>
+              {rings.length > 1 && (
+                <div className="seg-range">
+                  <Segmented value={heatMetric} onChange={setHeatMetric} options={rings.map((r) => ({ value: r.metric, label: <span className="text-[0.75rem]">{metricName(r.metric)}</span> }))} />
                 </div>
-              )
-            })}
-            <p className="small muted mt-2">{t('insights.avgNote')}</p>
-          </section>
-
-          <section className="card" aria-labelledby="drk-h">
-            <h2 id="drk-h" className="h-ic"><Icon name="glass" />{t('drinks.title')}</h2>
-            <div className="seg-range">
-              <Segmented value={drinkMetric} onChange={setDrinkMetric} options={(['water', 'alcohol', 'caffeine'] as const).map((m) => ({ value: m, label: <span className="text-[0.8125rem]">{t(`nutrient.${m}` as MessageKey)}</span> }))} />
-            </div>
-            <LineChart
-              {...chart}
-              points={drinkPts}
-              h={140}
-              color={drinkMetric === 'water' ? 'var(--rc-sky)' : drinkMetric === 'alcohol' ? 'var(--purple)' : '#a2785c'}
-              unit={drinkMetric === 'water' ? 'l' : drinkMetric === 'alcohol' ? 'g' : 'mg'}
-              goal={drinkMetric === 'water' && lastTargets?.water ? lastTargets.water / 1000 : null}
-              formatValue={(v) => fmt.num(v, drinkMetric === 'water' ? 1 : 0)}
-              label={t(`nutrient.${drinkMetric}` as MessageKey)}
-            />
-          </section>
-
-          <section className="card" aria-labelledby="mic-h">
-            <h2 id="mic-h" className="h-ic"><Icon name="leaf" />{t('insights.micros')}</h2>
-            <div className="sect-b !bg-surface-2 mb-2.5">
-              <SelectRow title={t('insights.chooseNutrient')} value={micro} onChange={setMicro} options={MICROS.map((c) => ({ value: c, label: t(`nutrient.${c}` as MessageKey) }))} />
-            </div>
-            <LineChart {...chart} points={microPts} h={140} color="var(--blue)" formatValue={(v) => fmt.nutrient(micro, v)} label={t(`nutrient.${micro}` as MessageKey)} />
-            <p className="small muted mt-2">{t('insights.combined')}</p>
-          </section>
-
-          {data.supplements.length > 0 && suppSel && (
+              )}
+              {year.data ? (
+                <Heatmap
+                  days={heatDays}
+                  onDay={(d) => router.push(d === to ? '/' : `/?date=${d}`)}
+                  monthName={monthName}
+                  dayName={dayName}
+                  title={(d) => `${fmt.date(d.date)}${d.goal && d.value !== undefined ? ` · ${Math.round((d.value / d.goal) * 100)} %` : d.logged ? ` · ${t('insights.logged')}` : ''}`}
+                  less={t('insights.less')}
+                  more={t('insights.more')}
+                  overIsBad={heatMetric === 'energy' || heatMetric === 'fat' || heatMetric === 'carbohydrate'}
+                  overLabel={t('insights.over')}
+                />
+              ) : (
+                <Skeleton h={110} />
+              )}
+            </section>
+          ),
+          calories: ranged && (
+            <section className="card" aria-labelledby="cal-h">
+              <h2 id="cal-h" className="h-ic"><Icon name="flame" />{t('insights.calories')} ({fmt.energyUnit})</h2>
+              <LineChart {...chart} points={calPts} h={160} unit={fmt.energyUnit} color={colorOf('energy')} goal={lastTargets?.energy ? fmt.energyValue(lastTargets.energy) : null} formatValue={(v) => fmt.num(Math.round(v), 0)} label={t('insights.calories')} />
+              {data.consistency.incompleteDays > 0 && <p className="small miss mt-2">{t('insights.incompleteDays', { n: data.consistency.incompleteDays })}</p>}
+              <DataTable
+                summary={t('insights.table')}
+                caption={t('insights.calories')}
+                columns={[t('common.date'), fmt.energyUnit, t('insights.target')]}
+                rows={logged.map((d) => [fmt.date(d.date), (d.food.energy !== undefined ? fmt.energyNum(d.food.energy) : '?') + (d.incomplete ? ` (${t('insights.incomplete')})` : ''), d.targets?.energy ? fmt.energyNum(d.targets.energy) : '–'])}
+              />
+            </section>
+          ),
+          macros: ranged && (
+            <section className="card" aria-labelledby="mac-h">
+              <h2 id="mac-h" className="h-ic"><Icon name="wheat" />{t('insights.macros')} (g)</h2>
+              <LineChart {...chart} points={macroAnchors} series={macroSeries} h={150} formatValue={(v) => fmt.num(Math.round(v), 0)} label={t('insights.macros')} />
+              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 small">
+                {(['protein', 'carbohydrate', 'fat'] as const).map((c) => (
+                  <span key={c} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block w-2 h-2 rounded-full" style={{ background: colorOf(c) }} />{t(`nutrient.${c}` as MessageKey)}</span>
+                ))}
+              </div>
+              <DataTable
+                summary={t('insights.table')}
+                caption={t('insights.macros')}
+                columns={[t('common.date'), t('nutrient.protein'), t('nutrient.carbohydrate'), t('nutrient.fat')]}
+                rows={logged.map((d) => [fmt.date(d.date), ...(['protein', 'carbohydrate', 'fat'] as const).map((c) => (d.food[c] !== undefined ? fmt.num(d.food[c]!, 0) : '?'))])}
+              />
+            </section>
+          ),
+          averages: ranged && (
+            <section className="card" aria-labelledby="avg-h">
+              <h2 id="avg-h" className="h-ic"><Icon name="chart" />{long ? t('insights.monthly') : t('insights.weekly')}</h2>
+              {avgs.filter((a) => a.loggedDays > 0).map((a) => {
+                const e = a.average.energy
+                const goal = lastTargets?.energy
+                return (
+                  <div key={a.period} className="mrow per">
+                    <span className="nm">{periodName(a.period)}<span className="muted"> {a.loggedDays}/{a.days} {t('insights.tile.days')}{a.incompleteDays ? ' ●' : ''}</span></span>
+                    {/* the goal sits at the tick; the bar runs on past it, orange when well over */}
+                    <span className="bar goalbar">
+                      <i style={{ width: `${e !== undefined && goal ? Math.min(100, (e / (goal * 1.3)) * 100) : 0}%`, background: e !== undefined && goal && e > goal * 1.1 ? 'var(--orange)' : undefined }} />
+                      {goal ? <b style={{ left: `${100 / 1.3}%` }} /> : null}
+                    </span>
+                    <span className="v">{e !== undefined ? fmt.energy(e) : '?'}</span>
+                  </div>
+                )
+              })}
+              <p className="small muted mt-2">{t('insights.avgNote')}</p>
+            </section>
+          ),
+          drinks: ranged && (
+            <section className="card" aria-labelledby="drk-h">
+              <h2 id="drk-h" className="h-ic"><Icon name="glass" />{t('drinks.title')}</h2>
+              <div className="seg-range">
+                <Segmented value={drinkMetric} onChange={setDrinkMetric} options={(['water', 'alcohol', 'caffeine'] as const).map((m) => ({ value: m, label: <span className="text-[0.8125rem]">{t(`nutrient.${m}` as MessageKey)}</span> }))} />
+              </div>
+              <LineChart
+                {...chart}
+                points={drinkPts}
+                h={140}
+                color={drinkMetric === 'water' ? 'var(--rc-sky)' : drinkMetric === 'alcohol' ? 'var(--purple)' : '#a2785c'}
+                unit={drinkMetric === 'water' ? 'l' : drinkMetric === 'alcohol' ? 'g' : 'mg'}
+                goal={drinkMetric === 'water' && lastTargets?.water ? lastTargets.water / 1000 : null}
+                formatValue={(v) => fmt.num(v, drinkMetric === 'water' ? 1 : 0)}
+                label={t(`nutrient.${drinkMetric}` as MessageKey)}
+              />
+            </section>
+          ),
+          micros: ranged && (
+            <section className="card" aria-labelledby="mic-h">
+              <h2 id="mic-h" className="h-ic"><Icon name="leaf" />{t('insights.micros')}</h2>
+              <div className="sect-b !bg-surface-2 mb-2.5">
+                <SelectRow title={t('insights.chooseNutrient')} value={micro} onChange={setMicro} options={MICROS.map((c) => ({ value: c, label: t(`nutrient.${c}` as MessageKey) }))} />
+              </div>
+              <LineChart {...chart} points={microPts} h={140} color="var(--blue)" formatValue={(v) => fmt.nutrient(micro, v)} label={t(`nutrient.${micro}` as MessageKey)} />
+              <p className="small muted mt-2">{t('insights.combined')}</p>
+            </section>
+          ),
+          supplements: ranged && data.supplements.length > 0 && suppSel && (
             <section className="card" aria-labelledby="sup-h">
               <h2 id="sup-h" className="h-ic"><Icon name="pill" />{t('insights.supplements')}</h2>
               <div className="sect-b !bg-surface-2 mb-2.5">
@@ -286,13 +288,37 @@ export default function StatsPage() {
               </div>
               <LineChart {...chart} points={suppPts} h={140} color={colorOf('supplements', 'var(--purple)')} unit={suppSel.unit} formatValue={(v) => fmt.num(v)} label={suppSel.name} />
             </section>
-          )}
-        </>
-      )}
-
-      {data && <PatternsCard />}
-      {data && <WeightCard key={String(data.weightGoal?.kg)} weights={weights} goalInfo={data.weightGoal} user={user} short={short} monthName={monthName} />}
-      {data && <MeasurementsCard short={short} monthName={monthName} />}
+          ),
+          patterns: data && <PatternsCard />,
+          weight: data && <WeightCard key={String(data.weightGoal?.kg)} weights={weights} goalInfo={data.weightGoal} user={user} short={short} monthName={monthName} />,
+          measurements: data && <MeasurementsCard short={short} monthName={monthName} />,
+        }
+        const shown = statsVisible(user.settings.stats)
+        // the period picker sits right above the first card it changes (none shown: at the end, so the empty note still has a place)
+        const firstRanged = shown.find((id) => STATS_RANGED.includes(id))
+        const picker = (
+          <Fragment key="range">
+            <div className="seg-range">
+              <Segmented value={range} onChange={setRange} label={t('insights.period')} options={RANGES.map((r) => ({ value: r, label: t(`insights.range.${r}` as MessageKey) }))} />
+            </div>
+            {nothing && <Empty icon="chartLine" title={t('insights.empty')}>{t('insights.emptyHint')}</Empty>}
+          </Fragment>
+        )
+        return (
+          <>
+            {shown.map((id) => (
+              <Fragment key={id}>
+                {id === firstRanged && picker}
+                {cards[id]}
+              </Fragment>
+            ))}
+            {!firstRanged && nothing && picker}
+            <Link href="/settings/stats" className="stats-custom small">
+              <Icon name="gear" /> {t('stats.custom.link')}
+            </Link>
+          </>
+        )
+      })()}
     </>
   )
 }

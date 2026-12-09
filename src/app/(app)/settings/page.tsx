@@ -18,8 +18,6 @@ import { accentId } from '@/lib/accent'
 import { IphoneSection } from './IphoneSection'
 import { IS_LOCAL } from '@/lib/client/local'
 import { ringColor, userRings } from '@/lib/client/rings'
-import { countryName, offCountryTag } from '@/lib/off-countries'
-import { intlLocale } from '@/i18n/locales'
 
 export default function SettingsPage() {
   const { t, user } = useApp()
@@ -100,7 +98,6 @@ function SettingsRoot({ cur, ai, og, login, signOut }: { cur: Targets | null | u
         <SettingsLink id="general" value={`${LOCALES.find((l) => l.id === user.locale)?.name ?? user.locale} · ${user.energyUnit === 'kj' ? 'kJ' : 'kcal'}`} />
         <SettingsLink id="look" value={`${t(`settings.theme.${user.theme}` as MessageKey)} · ${t(`accent.${accentId(user.settings.accent)}` as MessageKey)}`} />
         <SettingsLink id="photos" value={ai ? (ai.enabled ? t('settings.on') : t('settings.off')) : undefined} />
-        <SettingsLink id="off" value={offCountryTag(user.settings.offCountry) ? countryName(user.settings.offCountry!, intlLocale(user.locale)) : undefined} />
       </Section>
       <IphoneSection />
       <Section>

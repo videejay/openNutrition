@@ -1,0 +1,28 @@
+# Upstream drizzle migration 0020: a diary entry remembers the saved meal it was logged from, so a
+# meal plan can tell what is eaten. The meal going away leaves the entry, without the link.
+databaseChangeLog:
+  - changeSet:
+      id: '0006-saved-meal-entry'
+      author: opennutrition
+      preConditions:
+        - onFail: MARK_RAN
+        - onSqlOutput: IGNORE
+        - not:
+            - columnExists:
+                tableName: diary_entries
+                columnName: saved_meal_id
+      changes:
+        - addColumn:
+            tableName: diary_entries
+            columns:
+              - column:
+                  name: saved_meal_id
+                  type: '${uuid}'
+        - addForeignKeyConstraint:
+            constraintName: diary_entries_saved_meal_id_saved_meals_id_fk
+            baseTableName: diary_entries
+            baseColumnNames: saved_meal_id
+            referencedTableName: saved_meals
+            referencedColumnNames: id
+            onDelete: SET NULL
+            onUpdate: NO ACTION

@@ -33,6 +33,7 @@ the project.
 | `npm run import:usda -- <file>` | USDA FoodData Central JSON download |
 | `npm run import:off -- <file> --country=switzerland` | Open Food Facts JSONL export |
 | `npm run import:swiss -- <file.xlsx>` | Swiss Food Composition Database workbook |
+| `npm run import:tfda -- <20_2.csv>` | Taiwan Food Nutrient Database CSV |
 | `npm run import:dsld -- --query="creatine"` | NIH supplement labels |
 
 All importers upsert by `(source, source_id)` and record a row in `import_runs`; rerunning updates records

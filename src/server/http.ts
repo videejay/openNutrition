@@ -72,11 +72,23 @@ export function integrationOrigins(): Set<string> {
   return out
 }
 
+/**
+ * With an allow-list, only its origins. Without one (no INTEGRATION_ORIGINS, no OPENGYM_URL), any
+ * http(s) origin: these routes take no cookie, only a pairing code or a bearer token, which a page
+ * on any origin needs to have first, so CORS adds no protection there, it only kept a self-hosted
+ * openGym on its own subdomain from linking until OPENGYM_URL was set (#70).
+ */
+function originAllowed(origin: string): boolean {
+  const list = integrationOrigins()
+  if (list.size) return list.has(origin)
+  return /^https?:\/\/[^/\s]+$/.test(origin)
+}
+
 function withCors(req: Request, res: Response): Response {
   const origin = req.headers.get('origin')
   const headers = new Headers(res.headers)
   headers.append('vary', 'Origin')
-  if (origin && integrationOrigins().has(origin)) {
+  if (origin && originAllowed(origin)) {
     headers.set('access-control-allow-origin', origin)
     headers.set('access-control-allow-headers', 'Authorization, Content-Type')
     headers.set('access-control-allow-methods', 'GET, POST, OPTIONS')

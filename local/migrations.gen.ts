@@ -851,6 +851,57 @@ export const CHANGELOG: GeneratedChangelog = {
         "ALTER TABLE insulin_doses ADD external_id TEXT",
         "CREATE UNIQUE INDEX insulin_doses_user_external_uq ON insulin_doses(user_id, external_id)"
       ]
+    },
+    {
+      "id": "0005-search-text-han",
+      "author": "opennutrition",
+      "filename": "db/changelog/0005-search-text-han/changelog.yaml",
+      "md5sum": "9:179941b64b1e98942664f3adfaa45911",
+      "description": "sqlFile path=search_text_han.postgresql.sql",
+      "comments": "Repair search_text of rows whose name, brand or names contain Han characters (upstream 0019).",
+      "baseline": false,
+      "statements": [
+        "WITH \"food_candidates\" AS (\n  SELECT \"id\",\n    btrim(regexp_replace(regexp_replace(translate(replace(lower(regexp_replace(normalize(concat_ws(' ', \"name\", \"brand\", (SELECT string_agg(v, ' ') FROM jsonb_each_text(\"names\") AS t(k, v) WHERE v <> \"name\")), NFD),\n      '[̀-ͯ]', '', 'g')), 'ß', 'ss'), 'đĐ', 'dd'),\n      '[^a-z0-9%.,+ 々㐀-䶿一-鿿豈-﫿]+', ' ', 'g'), '[[:space:]]+', ' ', 'g')) AS \"new_key\",\n    \"search_text\"\n  FROM \"foods\"\n  WHERE concat_ws(' ', \"name\", \"brand\", \"names\"::text) ~ '[々㐀-䶿一-鿿豈-﫿]'\n    AND \"search_text\" !~ '[々㐀-䶿一-鿿豈-﫿]'\n)\nUPDATE \"foods\" AS f\nSET \"search_text\" = left(\n  CASE\n    WHEN btrim(c.\"search_text\") = '' OR position(' ' || btrim(c.\"search_text\") || ' ' in ' ' || c.\"new_key\" || ' ') > 0 THEN c.\"new_key\"\n    ELSE btrim(c.\"new_key\" || ' ' || c.\"search_text\")\n  END, 2000)\nFROM \"food_candidates\" AS c\nWHERE f.\"id\" = c.\"id\"",
+        "WITH \"supplement_candidates\" AS (\n  SELECT \"id\",\n    btrim(regexp_replace(regexp_replace(translate(replace(lower(regexp_replace(normalize(concat_ws(' ', \"name\", \"brand\"), NFD),\n      '[̀-ͯ]', '', 'g')), 'ß', 'ss'), 'đĐ', 'dd'),\n      '[^a-z0-9%.,+ 々㐀-䶿一-鿿豈-﫿]+', ' ', 'g'), '[[:space:]]+', ' ', 'g')) AS \"new_key\",\n    \"search_text\"\n  FROM \"supplements\"\n  WHERE concat_ws(' ', \"name\", \"brand\") ~ '[々㐀-䶿一-鿿豈-﫿]'\n    AND \"search_text\" !~ '[々㐀-䶿一-鿿豈-﫿]'\n)\nUPDATE \"supplements\" AS s\nSET \"search_text\" = left(\n  CASE\n    WHEN btrim(c.\"search_text\") = '' OR position(' ' || btrim(c.\"search_text\") || ' ' in ' ' || c.\"new_key\" || ' ') > 0 THEN c.\"new_key\"\n    ELSE btrim(c.\"new_key\" || ' ' || c.\"search_text\")\n  END, 2000)\nFROM \"supplement_candidates\" AS c\nWHERE s.\"id\" = c.\"id\""
+      ]
+    },
+    {
+      "id": "0005-search-text-han-ext",
+      "author": "opennutrition",
+      "filename": "db/changelog/0005-search-text-han/changelog.yaml",
+      "md5sum": "9:69f50211d1be68c8b3863b4566522b7b",
+      "description": "sqlFile path=search_text_han_ext.postgresql.sql",
+      "comments": "Every CJK block through U+323AF, and keys that kept U+A000-U+F8FF rewritten (upstream 0021).",
+      "baseline": false,
+      "statements": [
+        "WITH \"food_candidates\" AS (\n  SELECT \"id\",\n    btrim(regexp_replace(regexp_replace(translate(replace(lower(regexp_replace(normalize(concat_ws(' ', \"name\", \"brand\", (SELECT string_agg(v, ' ') FROM jsonb_each_text(\"names\") AS t(k, v) WHERE v <> \"name\")), NFD),\n      '[̀-ͯ]', '', 'g')), 'ß', 'ss'), 'đĐ', 'dd'),\n      '[^a-z0-9%.,+ 々㐀-䶿一-鿿豈-﫿𠀀-𲎯]+', ' ', 'g'), '[[:space:]]+', ' ', 'g')) AS \"new_key\",\n    btrim(regexp_replace(regexp_replace(translate(replace(lower(regexp_replace(normalize(\"search_text\", NFD),\n      '[̀-ͯ]', '', 'g')), 'ß', 'ss'), 'đĐ', 'dd'),\n      '[^a-z0-9%.,+ 々㐀-䶿一-鿿豈-﫿𠀀-𲎯]+', ' ', 'g'), '[[:space:]]+', ' ', 'g')) AS \"old_key\"\n  FROM \"foods\"\n  WHERE concat_ws(' ', \"name\", \"brand\", \"names\"::text) ~ '[々㐀-䶿一-鿿豈-﫿𠀀-𲎯]'\n     OR concat_ws(' ', \"name\", \"brand\", \"names\"::text) ~ '[ꀀ-]'\n     OR \"search_text\" ~ '[ꀀ-]'\n)\nUPDATE \"foods\" AS f\nSET \"search_text\" = left(\n  CASE\n    WHEN btrim(c.\"old_key\") = '' OR position(' ' || btrim(c.\"old_key\") || ' ' in ' ' || c.\"new_key\" || ' ') > 0 THEN c.\"new_key\"\n    WHEN position(' ' || btrim(c.\"new_key\") || ' ' in ' ' || btrim(c.\"old_key\") || ' ') > 0 THEN c.\"old_key\"\n    ELSE btrim(c.\"new_key\" || ' ' || c.\"old_key\")\n  END, 2000)\nFROM \"food_candidates\" AS c\nWHERE f.\"id\" = c.\"id\"",
+        "WITH \"supplement_candidates\" AS (\n  SELECT \"id\",\n    btrim(regexp_replace(regexp_replace(translate(replace(lower(regexp_replace(normalize(concat_ws(' ', \"name\", \"brand\"), NFD),\n      '[̀-ͯ]', '', 'g')), 'ß', 'ss'), 'đĐ', 'dd'),\n      '[^a-z0-9%.,+ 々㐀-䶿一-鿿豈-﫿𠀀-𲎯]+', ' ', 'g'), '[[:space:]]+', ' ', 'g')) AS \"new_key\",\n    btrim(regexp_replace(regexp_replace(translate(replace(lower(regexp_replace(normalize(\"search_text\", NFD),\n      '[̀-ͯ]', '', 'g')), 'ß', 'ss'), 'đĐ', 'dd'),\n      '[^a-z0-9%.,+ 々㐀-䶿一-鿿豈-﫿𠀀-𲎯]+', ' ', 'g'), '[[:space:]]+', ' ', 'g')) AS \"old_key\"\n  FROM \"supplements\"\n  WHERE concat_ws(' ', \"name\", \"brand\") ~ '[々㐀-䶿一-鿿豈-﫿𠀀-𲎯]'\n     OR concat_ws(' ', \"name\", \"brand\") ~ '[ꀀ-]'\n     OR \"search_text\" ~ '[ꀀ-]'\n)\nUPDATE \"supplements\" AS s\nSET \"search_text\" = left(\n  CASE\n    WHEN btrim(c.\"old_key\") = '' OR position(' ' || btrim(c.\"old_key\") || ' ' in ' ' || c.\"new_key\" || ' ') > 0 THEN c.\"new_key\"\n    WHEN position(' ' || btrim(c.\"new_key\") || ' ' in ' ' || btrim(c.\"old_key\") || ' ') > 0 THEN c.\"old_key\"\n    ELSE btrim(c.\"new_key\" || ' ' || c.\"old_key\")\n  END, 2000)\nFROM \"supplement_candidates\" AS c\nWHERE s.\"id\" = c.\"id\""
+      ]
+    },
+    {
+      "id": "0005-zh-hans-locale",
+      "author": "opennutrition",
+      "filename": "db/changelog/0005-search-text-han/changelog.yaml",
+      "md5sum": "9:597c9ae02d5489335f154a3187271ff9",
+      "description": "update tableName=users",
+      "comments": "Accounts saved with a bare zh (or a region tag) move to the script subtag the app uses (upstream 0021).",
+      "baseline": false,
+      "statements": [
+        "UPDATE users SET locale = 'zh-Hans' WHERE lower(locale) IN ('zh', 'zh-cn', 'zh-sg', 'zh-hans')"
+      ]
+    },
+    {
+      "id": "0006-saved-meal-entry",
+      "author": "opennutrition",
+      "filename": "db/changelog/0006-saved-meal-entry.yaml",
+      "md5sum": "9:463a46008657602ef9f3b502845553a0",
+      "description": "addColumn tableName=diary_entries; addForeignKeyConstraint baseTableName=diary_entries, constraintName=diary_entries_saved_meal_id_saved_meals_id_fk, referencedTableName=saved_meals",
+      "comments": "",
+      "baseline": false,
+      "statements": [
+        "ALTER TABLE diary_entries ADD saved_meal_id UUID",
+        "ALTER TABLE diary_entries ADD CONSTRAINT diary_entries_saved_meal_id_saved_meals_id_fk FOREIGN KEY (saved_meal_id) REFERENCES saved_meals (id) ON UPDATE NO ACTION ON DELETE SET NULL"
+      ]
     }
   ]
 }

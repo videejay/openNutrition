@@ -69,6 +69,13 @@ describe('my average meal', () => {
     expect(mealShare(slots[1], slots)).toBe(0.3)
     expect(mealShare(slots[2], slots)).toBe(0.3)
     expect(mealShare(slots[3], slots)).toBeCloseTo(0.075)
+    // Chinese meal names count as a whole: 晚餐後點心 is a snack after dinner, not dinner
+    const zh = [{ id: 'a', name: '早餐' }, { id: 'b', name: '午餐' }, { id: 'c', name: '晚餐' }, { id: 'd', name: '晚餐後點心' }]
+    expect(mealShare(zh[0], zh)).toBe(0.25)
+    expect(mealShare(zh[1], zh)).toBe(0.3)
+    expect(mealShare(zh[2], zh)).toBe(0.3)
+    expect(mealShare(zh[3], zh)).toBeCloseTo(0.15)
+    expect(mealShare({ id: 'x', name: '午飯' }, zh)).toBe(0.3)
     expect(meanOfDays([{ date: 'a', nutrients: { energy: 301, protein: 10.04 } }, { date: 'b', nutrients: { energy: 400 } }])).toEqual({ energy: 351, protein: 5 })
   })
 })

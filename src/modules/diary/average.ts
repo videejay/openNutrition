@@ -36,13 +36,23 @@ export function meanOfDays(days: DayOfMeal[]): Record<string, number> {
   return out
 }
 
+// Simplified and Traditional (Taiwan) names of the three main meals
+const ZH_MEALS: Record<string, string> = {
+  早餐: 'breakfast', 早饭: 'breakfast', 早飯: 'breakfast',
+  午餐: 'lunch', 午饭: 'lunch', 午飯: 'lunch', 中餐: 'lunch',
+  晚餐: 'dinner', 晚饭: 'dinner', 晚飯: 'dinner',
+}
+
 /**
  * How much of a day this meal usually is. The three main meals are told by their id or name in
- * the seven languages of the app; anything else (a snack, a meal of the person's own) gets what the
+ * the eight languages of the app; anything else (a snack, a meal of the person's own) gets what the
  * main meals leave, shared between the others.
  */
 export function mealShare(slot: { id: string; name: string }, slots: { id: string; name: string }[]): number {
   const kind = (s: { id: string; name: string }) => {
+    // a Chinese name counts only as a whole: 晚餐 is dinner, 晚餐後點心 (a snack after dinner) is not
+    const zh = ZH_MEALS[s.name.trim()]
+    if (zh) return zh
     const w = `${s.id} ${s.name}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
     if (/breakfast|fruhstuck|zmorge|petit|dejeuner du matin|colazione|desayuno|pequeno|bua sang/.test(w)) return 'breakfast'
     if (/lunch|mittag|zmittag|dejeuner|pranzo|almuerzo|comida|almoco|bua trua/.test(w)) return 'lunch'

@@ -57,9 +57,9 @@ function NativeScanner({ onDetected, paused, rearm = 0 }: { onDetected: (code: s
     void open.current()
   }, [rearm])
   return (
-    <div className="card text-center mb-3">
-      <span className="text-[2.125rem] dim inline-block mb-2"><Icon name="camera" /></span>
-      {error && <p className="mb-3">{t('scan.deniedApp')}</p>}
+    <div className="card flex flex-col items-center gap-3 text-center mb-3">
+      <span className="text-[2.125rem] dim"><Icon name="camera" /></span>
+      {error && <p>{t('scan.deniedApp')}</p>}
       <button className="btn tinted sm" disabled={busy || paused} onClick={() => void open.current()}>
         {t('scan.start')}
       </button>
@@ -155,9 +155,9 @@ function WebScanner({ onDetected, paused, rearm = 0 }: { onDetected: (code: stri
   if (error) {
     const msg = error === 'denied' ? t('scan.denied') : error === 'insecure' ? t('scan.insecure') : t('scan.unavailable')
     return (
-      <div className="card text-center">
-        <span className="text-[2.125rem] dim inline-block mb-2"><Icon name="camera" /></span>
-        <p className="mb-3">{msg}</p>
+      <div className="card flex flex-col items-center gap-3 text-center">
+        <span className="text-[2.125rem] dim"><Icon name="camera" /></span>
+        <p>{msg}</p>
         {error === 'denied' && (
           <button className="btn tinted sm" onClick={() => { setError(null); setAttempt((a) => a + 1) }}>
             {t('common.retry')}

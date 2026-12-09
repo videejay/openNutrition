@@ -52,8 +52,8 @@ export interface FoodSearchOptions {
   page?: number
   pageSize?: number
   signal?: AbortSignal
-  /** only products sold in this country (an Open Food Facts country tag); other sources ignore it */
-  country?: string
+  /** only products sold in this country (Open Food Facts country tag, en:switzerland) */
+  countryTag?: string
 }
 
 export interface FoodSourceAdapter {

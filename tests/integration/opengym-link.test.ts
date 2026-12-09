@@ -150,6 +150,23 @@ describe('CORS for the openGym web app', () => {
     expect(plain.headers.get('access-control-allow-origin')).toBeNull()
   })
 
+  it('without any allow-list, every web origin may link (#70); "null" and junk may not', async () => {
+    delete process.env.OPENGYM_URL
+    resetConfig()
+    try {
+      const o = (origin: string) => call(redeemPreflight, 'OPTIONS', '/x', { headers: { origin } }).then((r) => r.headers.get('access-control-allow-origin'))
+      expect(await o('https://opengym.example.com')).toBe('https://opengym.example.com')
+      expect(await o('http://192.168.1.20:3000')).toBe('http://192.168.1.20:3000')
+      expect(await o('null')).toBeNull()
+      expect(await o('file://')).toBeNull()
+      const pre = await call(redeemPreflight, 'OPTIONS', '/x', { headers: { origin: 'https://opengym.example.com' } })
+      expect(pre.headers.get('access-control-allow-credentials')).toBeNull()
+    } finally {
+      process.env.OPENGYM_URL = GYM + '/'
+      resetConfig()
+    }
+  })
+
   it('INTEGRATION_ORIGINS replaces the default; "*" and junk are ignored', async () => {
     process.env.INTEGRATION_ORIGINS = ' https://a.example , *, javascript:alert(1), b.example:8443 '
     resetConfig()

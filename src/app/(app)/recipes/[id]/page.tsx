@@ -2,7 +2,7 @@
 // Recipe editor. Nutrition is computed from the ingredients (live here with the same engine
 // the server uses), never typed in.
 import { uuid } from '@/lib/client/uuid'
-import { useParams, usePathname, useRouter } from 'next/navigation'
+import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { useApp } from '@/components/AppProvider'
 import { FoodPicker } from '@/components/FoodPicker'
@@ -14,7 +14,8 @@ import { sheetFoodFromFood } from '@/components/FoodSheet'
 import { api, invalidate, useApi } from '@/lib/client/api'
 import { computeRecipe, type NutritionBasis } from '@/lib/nutrients/calc'
 import { CORE_CODES } from '@/lib/nutrients/registry'
-import type { Food } from '@/lib/client/types'
+import type { Day, Food } from '@/lib/client/types'
+import { Switch } from '@/components/ui'
 
 interface Ing {
   key: string
@@ -26,6 +27,8 @@ interface Ing {
   unit: string
   /** the recipe page's own words for it, when imported from a link */
   line?: string
+  /** the diary entry it came from, when made from a meal */
+  entryId?: string
 }
 
 interface RecipeDto {
@@ -45,23 +48,36 @@ export default function RecipePage() {
   const isNew = id === 'new'
   const { t } = useApp()
   const r = useApi<{ recipe: RecipeDto }>(isNew ? null : `/api/v1/recipes/${id}`)
+  // "Make a recipe" from a meal (#53): /recipes/new?from=<date>&meal=<slot> starts with its foods
+  const sp = useSearchParams()
+  const from = isNew && /^\d{4}-\d{2}-\d{2}$/.test(sp.get('from') ?? '') ? { date: sp.get('from')!, meal: sp.get('meal') ?? '' } : null
+  const day = useApi<Day>(from ? `/api/v1/diary/${from.date}` : null)
   if (!isNew && r.error) return <ErrorBox error={r.error} onRetry={r.reload} t={t} />
   if (!isNew && !r.data) return <Skeleton h={300} />
-  return <Editor key={id} recipe={r.data?.recipe ?? null} />
+  if (from && day.error) return <ErrorBox error={day.error} onRetry={day.reload} t={t} />
+  if (from && !day.data) return <Skeleton h={300} />
+  const meal = from ? day.data?.meals.find((m) => m.id === from.meal) : undefined
+  return <Editor key={id + (meal ? meal.id : '')} recipe={r.data?.recipe ?? null} meal={meal && from ? { date: from.date, id: meal.id, name: meal.name, entries: meal.entries.filter((e) => !e.pending) } : null} />
 }
 
-function Editor({ recipe }: { recipe: RecipeDto | null }) {
+type FromMeal = { date: string; id: string; name: string; entries: Day['meals'][number]['entries'] }
+
+function Editor({ recipe, meal }: { recipe: RecipeDto | null; meal?: FromMeal | null }) {
   const { t, fmt, user } = useApp()
   const router = useRouter()
   const imperial = user.unitSystem === 'imperial'
-  const [name, setName] = useState(recipe?.name ?? '')
-  const [servings, setServings] = useState<number | null>(recipe?.servings ?? 2)
+  // from a meal: its foods (a quick entry or a recipe has no food behind it and stays out), one portion
+  const fromFoods = meal?.entries.filter((e) => e.foodId) ?? []
+  const [replace, setReplace] = useState(true)
+  const [name, setName] = useState(recipe?.name ?? meal?.name ?? '')
+  const [servings, setServings] = useState<number | null>(recipe?.servings ?? (meal ? 1 : 2))
   const [cooked, setCooked] = useState<number | null>(recipe?.cookedWeightG ?? null)
   const [ings, setIngs] = useState<Ing[]>(
     () =>
       recipe?.ingredients
         .filter((i) => i.foodId)
-        .map((i) => ({ key: i.id, foodId: i.foodId!, name: i.name, brand: i.brand, basis: { ...i.snapshot }, amount: i.amount, unit: i.unit })) ?? [],
+        .map((i) => ({ key: i.id, foodId: i.foodId!, name: i.name, brand: i.brand, basis: { ...i.snapshot }, amount: i.amount, unit: i.unit })) ??
+      fromFoods.map((e) => ({ key: e.id, foodId: e.foodId!, name: e.name, brand: e.brand, basis: { ...e.snapshot, flags: e.snapshot.flags }, amount: e.amount, unit: e.unit, entryId: e.id })),
   )
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -112,12 +128,15 @@ function Editor({ recipe }: { recipe: RecipeDto | null }) {
   async function save() {
     if (!servings) return
     setBusy(true)
-    const body = { name: name.trim(), servings, cookedWeightG: cooked, ...(source && !recipe ? { notes: source } : {}), ingredients: ings.filter((i) => i.amount).map((i) => ({ foodId: i.foodId, amount: i.amount!, unit: i.unit })) }
+    // made from a meal, the recipe takes the place of the foods still in it (one removed here keeps its entry)
+    const swap = meal && replace ? ings.filter((i) => i.amount && i.entryId).map((i) => i.entryId!) : []
+    const body = { name: name.trim(), servings, cookedWeightG: cooked, ...(source && !recipe ? { notes: source } : {}), ingredients: ings.filter((i) => i.amount).map((i) => ({ foodId: i.foodId, amount: i.amount!, unit: i.unit })), ...(meal && swap.length ? { replace: { date: meal.date, mealSlot: meal.id, entryIds: swap } } : {}) }
     try {
       if (recipe) await api(`/api/v1/recipes/${recipe.id}`, { method: 'PUT', body })
       else await api('/api/v1/recipes', { body })
       invalidate('/api/v1/recipes')
-      toast(t('common.saved'))
+      if (swap.length) invalidate('/api/v1/diary', '/api/v1/analytics/')
+      toast(swap.length ? t('recipe.fromMealDone', { meal: meal!.name }) : t('common.saved'))
       router.back()
     } catch (e) {
       toast(errorText(e, t), true)
@@ -153,7 +172,19 @@ function Editor({ recipe }: { recipe: RecipeDto | null }) {
         <p className="small muted mt-2">{t('recipe.cookedWeightHint')}</p>
       </div>
 
-      {!recipe && (
+      {meal && (
+        <section className="sect">
+          <div className="sect-b">
+            <div className="lrow">
+              <span className="lrow-m"><span className="lrow-t">{t('recipe.fromMealSwap', { meal: meal.name })}</span><span className="lrow-s">{t(replace ? 'recipe.fromMealSwapOn' : 'recipe.fromMealSwapOff')}</span></span>
+              <Switch checked={replace} onChange={setReplace} label={t('recipe.fromMealSwap', { meal: meal.name })} />
+            </div>
+          </div>
+          {meal.entries.length > fromFoods.length && <div className="sect-f">{t('recipe.fromMealLeft')}</div>}
+        </section>
+      )}
+
+      {!recipe && !meal && (
         <section className="card">
           <label className="lbl" htmlFor="r-link">{t('recipe.fromLink')}</label>
           <div className="flex gap-2">

@@ -119,7 +119,7 @@ export function searchFoodsQuery({ db, dialect, t }: RepoCtx, visible: SQL, inpu
     ...(unusual.length ? [sql`(case when ${dialect.regex(foods.searchText, W0 + '(' + unusual.join('|') + ')(s|es|d|ed)?' + W1)} then 1 else 0 end) asc`] : []),
     // what was typed beats its translation: "Haferflocken" lists the Swiss record before "Oats";
     // in French "pomme" is the name of an apple, not the start of "Pommes frites"
-    sql`(case when ${input.locale && input.locale !== 'en' ? dialect.regex(sql`lower(${dialect.jsonText(foods.names, input.locale)})`, '^' + reEscape(input.q.trim().toLowerCase()) + '(s|es)?\\s*(,|\\(|$)') : sql`1 = 0`} then 3 when ${startsWith(key)} then 2 when ${startsWith(en)} then 1 else 0 end) desc`,
+    sql`(case when ${input.locale && input.locale !== 'en' ? dialect.regex(sql`lower(${input.locale === 'zh-Hant' ? sql`coalesce(${dialect.jsonText(foods.names, 'zh-Hant')}, ${dialect.jsonText(foods.names, 'zh-TW')})` : dialect.jsonText(foods.names, input.locale)})`, '^' + reEscape(input.q.trim().toLowerCase()) + '(s|es)?\\s*(,|\\(|$)') : sql`1 = 0`} then 3 when ${startsWith(key)} then 2 when ${startsWith(en)} then 1 else 0 end) desc`,
     // "milk whole" should list milk before "yogurt, whole milk": the name starts with the first word
     sql`(case when ${startsWith(tokens[0])} or ${startsWith(first)} then 1 else 0 end) desc`,
     // the everyday form: "chicken" means a raw breast, "oats" rolled, "banana" ripe, not overripe

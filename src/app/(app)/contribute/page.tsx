@@ -46,8 +46,11 @@ export default function ContributePage() {
   const [created, setCreated] = useState<SheetFood | null>(null)
   // ?edit=<id>: the same form, filled with a product you added (Discord: "delete or edit custom foods")
   const editId = params.get('edit')
-  const existing = useApi<{ food: Food }>(editId ? `/api/v1/foods/${editId}` : null)
-  const [filled, setFilled] = useState(!editId)
+  // ?copy=<id>: filled with a catalogue food (say a scan with gaps), saved as a new product of your own
+  const copyId = editId ? null : params.get('copy')
+  const fromId = editId ?? copyId
+  const existing = useApi<{ food: Food }>(fromId ? `/api/v1/foods/${fromId}` : null)
+  const [filled, setFilled] = useState(!fromId)
   useEffect(() => {
     const f = existing.data?.food
     if (!f || filled) return
@@ -141,6 +144,7 @@ export default function ContributePage() {
           nutrients,
           servings: servingSize ? [{ label: servingLabel.trim() || t('food.servingLabel'), quantity: servingSize, unit: basis }] : [],
           packageQuantity: pkg,
+          ...(copyId ? { copyOf: copyId } : {}),
         },
       })
       if (editId) {
@@ -158,8 +162,8 @@ export default function ContributePage() {
 
   return (
     <>
-      <Header title={editId ? t('contribute.editTitle') : t('contribute.title')} back={{ label: t('common.back'), to: '/' }} />
-      <p className="small muted mb-4">{t('contribute.hint')}</p>
+      <Header title={editId ? t('contribute.editTitle') : copyId ? t('contribute.copyTitle') : t('contribute.title')} back={{ label: t('common.back'), to: '/' }} />
+      <p className="small muted mb-4">{copyId ? t('contribute.copyHint') : t('contribute.hint')}</p>
       {ai.data?.enabled && !ai.data.consentRequired && (
         <section className="card">
           <label className="btn tinted">

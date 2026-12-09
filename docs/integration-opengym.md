@@ -90,7 +90,9 @@ Access-Control-Max-Age: 600
 Vary: Origin
 ```
 
-The allow-list is `INTEGRATION_ORIGINS` (comma separated origins), else the origin of `OPENGYM_URL`. `*` is
+The allow-list is `INTEGRATION_ORIGINS` (comma separated origins), else the origin of `OPENGYM_URL`. With
+neither set, any http(s) origin may call these routes (they take a pairing code or a token, never a cookie,
+so a list adds nothing but setup). `*` in the list is
 ignored, and there is no `Allow-Credentials`: a browser never sends or reads a session cookie through these
 routes. Errors carry the headers too, so openGym can tell "revoked" (401) from "unreachable".
 

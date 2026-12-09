@@ -38,3 +38,5 @@ databaseChangeLog:
   - include: { file: 0002-search-text-fold-d/changelog.yaml, relativeToChangelogFile: true }
   - include: { file: 0003-insulin-doses.yaml, relativeToChangelogFile: true }
   - include: { file: 0004-insulin-health.yaml, relativeToChangelogFile: true }
+  - include: { file: 0005-search-text-han/changelog.yaml, relativeToChangelogFile: true }
+  - include: { file: 0006-saved-meal-entry.yaml, relativeToChangelogFile: true }

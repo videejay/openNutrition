@@ -1,5 +1,5 @@
 // The food catalogue: records, barcodes, search, recent searches, duplicates and contributions.
-import { and, count, desc, eq, inArray, isNotNull, isNull, ne, notInArray, notLike, or, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNotNull, isNull, like, ne, notInArray, notLike, or, sql, type SQL } from 'drizzle-orm'
 import { similarity } from '@/db/dialect/trigram'
 import type { RepoCtx } from '.'
 import { escapeLike, searchFoodsQuery, type FoodQuery } from './foods-search'
@@ -96,6 +96,16 @@ export function foodsRepo(ctx: RepoCtx) {
     async finishImportRun(id: number, stats: Record<string, number>, error: string | null) {
       await db.update(t.importRuns).set({ status: error ? 'failed' : 'done', stats, error, finishedAt: new Date() }).where(eq(t.importRuns.id, id))
     },
+    /** The food tables imported from CSV (npm run import:csv): their attribution, licence and link. */
+    csvTables: (limit: number) =>
+      db.selectDistinct({ attribution: f.attribution, license: f.license, url: f.sourceUrl }).from(f).where(eq(f.source, 'csv')).limit(limit),
+    /** How many foods one CSV table has; with remove, they are deleted too. */
+    async csvTable(id: string, remove: boolean): Promise<number> {
+      const where = and(eq(f.source, 'csv'), like(f.sourceId, `${escapeLike(id)}:%`))
+      const [{ n }] = await db.select({ n: count() }).from(f).where(where)
+      if (remove) await db.delete(f).where(where)
+      return Number(n)
+    },
     addBarcodes: (codes: { barcode: string; foodId: string }[]) => (codes.length ? dialect.insertOrIgnore(db, fb, codes) : Promise.resolve()),
     async insert(v: NewFood): Promise<Food> {
       const [r] = await dialect.insertReturning(db, f, v)
@@ -137,7 +147,8 @@ export function foodsRepo(ctx: RepoCtx) {
         .from(fb)
         .innerJoin(f, eq(f.id, fb.foodId))
         .where(and(inArray(fb.barcode, keys), visibleTo(userId)))
-        .orderBy(sql`(case when ${f.duplicateOf} is null then 0 else 1 end)`, desc(f.completeness))
+        // your own product first (a copy you filled in wins over the catalogue's gaps), then originals, then the most complete
+        .orderBy(sql`(case when ${f.createdBy} = ${userId} then 0 else 1 end)`, sql`(case when ${f.duplicateOf} is null then 0 else 1 end)`, desc(f.completeness))
         .limit(1)
       return rows[0]?.food ?? null
     },

@@ -6,6 +6,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { nutrientsFor, type NutritionBasis, type Serving } from '@/lib/nutrients/calc'
 import { ConversionError } from '@/lib/nutrients/units'
 import type { MessageKey, T } from '@/i18n'
+import { localName } from '@/i18n/locales'
 import type { Entry, Food } from '@/lib/client/types'
 import { api, invalidate, useApi } from '@/lib/client/api'
 import { useApp } from './AppProvider'
@@ -97,7 +98,7 @@ export async function logLast(f: Food, date: string, mealSlot: string, t: T) {
     nutrients = undefined
   }
   const r = await api<{ entry?: { id: string } }>('/api/v1/diary/entries', { hint: { name: f.name, nutrients }, body: { date, mealSlot, foodId: f.id, amount: f.last.amount, unit: f.last.unit, sourceKind: 'recent' } })
-  invalidate('/api/v1/diary/', '/api/v1/foods/recent', '/api/v1/analytics/')
+  invalidate('/api/v1/diary/', '/api/v1/foods/recent', '/api/v1/foods/frequent', '/api/v1/analytics/')
   const id = r.entry?.id
   toast(t('add.logged', { name: f.name }), false, id ? { label: t('common.undo'), run: () => void api(`/api/v1/diary/entries/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(() => invalidate('/api/v1/diary/', '/api/v1/analytics/')).catch(() => {}) } : undefined)
 }
@@ -236,8 +237,8 @@ function FoodForm({ onClose, food, date, meal, entry, sourceKind = 'search', fav
           },
         })
       }
-      invalidate('/api/v1/diary/', '/api/v1/foods/recent', '/api/v1/analytics/')
-      toast(entry ? t('common.saved') : t('add.logged', { name: food.names?.[user.locale] ?? food.name }))
+      invalidate('/api/v1/diary/', '/api/v1/foods/recent', '/api/v1/foods/frequent', '/api/v1/analytics/')
+      toast(entry ? t('common.saved') : t('add.logged', { name: localName(food.names, user.locale) ?? food.name }))
       onLogged?.()
       onClose()
     } catch (e) {
@@ -259,6 +260,10 @@ function FoodForm({ onClose, food, date, meal, entry, sourceKind = 'search', fav
     }
   }
 
+  // a catalogue food with gaps (a scan without carbs, say) can be copied and filled in as your own
+  const ownFood = food.source === 'user' && food.createdBy === user.id
+  const canCopy = !!food.foodId && !food.recipeId && !ownFood && (food.basis.basisUnit === 'g' || food.basis.basisUnit === 'ml')
+  const gaps = (['energy', 'protein', 'carbohydrate', 'fat'] as const).some((k) => food.basis.nutrients[k] === undefined)
   const macro = (c: 'protein' | 'carbohydrate' | 'fat', color: string) => {
     const v = result?.ok ? result.r.nutrients[c] : undefined
     return (
@@ -277,8 +282,8 @@ function FoodForm({ onClose, food, date, meal, entry, sourceKind = 'search', fav
           <img src={food.imageUrl} alt="" width={52} height={52} className="rounded-[10px] object-cover bg-surface-2 flex-none" style={{ width: 52, height: 52 }} loading="lazy" referrerPolicy="no-referrer" />
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="!mb-0.5 leading-tight">{food.names?.[user.locale] ?? food.name}</h3>
-          <div className="small muted truncate">{[food.brand, t(`source.${food.source}` as MessageKey) ?? food.source].filter(Boolean).join(' · ')}</div>
+          <h3 className="!mb-0.5 leading-tight">{localName(food.names, user.locale) ?? food.name}</h3>
+          <div className="small muted truncate">{[food.brand, food.source === 'csv' && food.attribution ? food.attribution.split(': ')[0] : (t(`source.${food.source}` as MessageKey) ?? food.source)].filter(Boolean).join(' · ')}</div>
           {avoid.length > 0 && (
             <div className="banner bad mt-1.5 !mb-0" role="alert"><Icon name="warning" /><span>{t('allergen.warn', { list: avoid.map((a) => t(`allergen.${a}` as MessageKey)).join(', ') })}</span></div>
           )}
@@ -367,6 +372,9 @@ function FoodForm({ onClose, food, date, meal, entry, sourceKind = 'search', fav
           {macro('fat', 'var(--fat)')}
         </div>
       </div>
+      {canCopy && gaps && (
+        <Link className="btn plain fs-copy" href={`/contribute?copy=${food.foodId}`}><Icon name="pencil" /> {t('food.copyGaps')}</Link>
+      )}
 
       {/* where it goes */}
       <div className="fs-where">
@@ -412,6 +420,9 @@ function FoodForm({ onClose, food, date, meal, entry, sourceKind = 'search', fav
           </p>
           {food.source === 'user' && food.foodId && (food.createdBy === user.id || user.role === 'admin') && (
             <Link className="btn plain mt-2" href={`/contribute?edit=${food.foodId}`}><Icon name="pencil" /> {t('contribute.edit')}</Link>
+          )}
+          {canCopy && !gaps && (
+            <Link className="btn plain mt-2" href={`/contribute?copy=${food.foodId}`}><Icon name="pencil" /> {t('food.copyOwn')}</Link>
           )}
         </div>
       </details>

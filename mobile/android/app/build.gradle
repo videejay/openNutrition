@@ -12,7 +12,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Raise by one for every build that leaves this machine: Android only installs an update
         // whose versionCode is higher than the one on the phone.
-        versionCode((project.findProperty('versionCodeOverride') ?: '9') as int)
+        versionCode((project.findProperty('versionCodeOverride') ?: '10') as int)
         versionName mobilePackage.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

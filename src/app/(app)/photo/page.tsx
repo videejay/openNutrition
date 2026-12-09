@@ -212,7 +212,7 @@ export default function PhotoPage() {
     setSaving(true)
     try {
       await api(`/api/v1/ai/analyses/${analysis.id}/confirm`, { body: { date, mealSlot: meal, items: ready.map((i) => ({ foodId: i.match!.id, amount: i.amount!, unit: unitFor(i.match!) })) } })
-      invalidate('/api/v1/diary/', '/api/v1/analytics/', '/api/v1/foods/recent')
+      invalidate('/api/v1/diary/', '/api/v1/analytics/', '/api/v1/foods/recent', '/api/v1/foods/frequent')
       toast(t('common.saved'))
       remember(null)
       router.push(date === localISO() ? '/' : `/?date=${date}`)

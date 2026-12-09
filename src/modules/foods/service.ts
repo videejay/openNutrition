@@ -59,7 +59,7 @@ function toRow(raw: NormalizedFood, importRunId: number | null) {
     scores: f.scores ?? {},
     names: f.names ?? {},
     // every language's name finds the food: "lait" finds the carton labelled "Milch"
-    searchText: searchKey(f.name, f.brand, ...(f.synonyms ?? []), ...Object.values(f.names ?? {}).filter((n) => n && n !== f.name)).slice(0, 2000),
+    searchText: searchKey(f.name, f.brand, ...(f.synonyms ?? []), ...new Set(Object.values(f.names ?? {}).filter((n) => n && n !== f.name))).slice(0, 2000),
     importRunId,
     importedAt: new Date(),
     sourceUpdatedAt: f.sourceUpdatedAt,
@@ -109,7 +109,7 @@ export const searchSchema = z.object({
   source: z
     .string()
     .optional()
-    .transform((s) => (s ? s.split(',').filter((x) => ['usda', 'off', 'swiss', 'user'].includes(x)) : undefined)),
+    .transform((s) => (s ? s.split(',').filter((x) => ['usda', 'off', 'swiss', 'tfda', 'csv', 'user'].includes(x)) : undefined)),
   hasBarcode: z
     .enum(['true', 'false'])
     .optional()
@@ -164,13 +164,13 @@ export async function recentSearchList(db: Db, userId: string): Promise<string[]
 }
 
 /** Explicit search of a live provider (never per keystroke). Results are stored locally so they get stable ids. */
-export async function searchExternal(db: Db, userId: string, providerId: string, q: string, country?: string): Promise<Food[]> {
+export async function searchExternal(db: Db, userId: string, providerId: string, q: string, opts: { countryTag?: string } = {}): Promise<Food[]> {
   const p = searchProvider(providerId)
   if (!p?.search) throw new HttpError(400, 'provider_unavailable', 'This provider is not enabled on this server')
   if (q.trim().length < 2) return []
   let found: NormalizedFood[]
   try {
-    found = await p.search(q.trim(), { pageSize: 20, country })
+    found = await p.search(q.trim(), { pageSize: 20, countryTag: opts.countryTag })
   } catch (e) {
     throw providerHttpError(e)
   }
@@ -307,6 +307,8 @@ export const contributionSchema = z.object({
   packageQuantity: z.number().positive().max(1_000_000).nullish(),
   density: z.number().positive().max(5).nullish(),
   ingredientsText: z.string().max(4000).nullish(),
+  /** a copy of a catalogue food, filled in by hand (TestFlight: "copy and edit it as your own"): it may share the barcode */
+  copyOf: z.string().uuid().nullish(),
 })
 
 export async function contributeFood(db: Db, user: User, input: z.infer<typeof contributionSchema>): Promise<Food> {
@@ -315,7 +317,9 @@ export async function contributeFood(db: Db, user: User, input: z.infer<typeof c
     bc = normalizeBarcode(input.barcode)
     if (!bc) throw new HttpError(400, 'invalid_barcode', 'That barcode is not a valid EAN/UPC code')
     const existing = await localBarcode(db, user.id, allBarcodeKeys(bc))
-    if (existing) throw new HttpError(409, 'barcode_exists', 'A product with this barcode already exists', { foodId: existing.id })
+    // a copy may keep the barcode of the food it copies; your own product with it stays one of a kind
+    if (existing && !(input.copyOf && existing.createdBy !== user.id))
+      throw new HttpError(409, 'barcode_exists', 'A product with this barcode already exists', { foodId: existing.id })
   }
   const nutrients = cleanNutrients(input.nutrients)
   if (nutrients.energy === undefined) throw new HttpError(400, 'energy_required', 'Energy (kcal) is required')

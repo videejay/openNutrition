@@ -1,0 +1,42 @@
+# Upstream drizzle migrations 0019 and 0021 (search keys keep Han characters), as changesets.
+# PostgreSQL only, like 0002: the SQL uses normalize/translate/regexp_replace and Unicode ranges as
+# PostgreSQL has them. On MariaDB new and updated rows get the key from the app
+# (src/modules/foods/text.ts); a record stored before keeps its old key until it is written again.
+# Both are written to be harmless when they run again (rows that already carry the new key stay).
+# The last statement of upstream's 0021 (bare "zh" locales to "zh-Hans") is plain data and runs on
+# every database: the third changeset.
+databaseChangeLog:
+  - changeSet:
+      id: '0005-search-text-han'
+      author: opennutrition
+      dbms: postgresql
+      comment: 'Repair search_text of rows whose name, brand or names contain Han characters (upstream 0019).'
+      changes:
+        - sqlFile:
+            path: search_text_han.postgresql.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
+  - changeSet:
+      id: '0005-search-text-han-ext'
+      author: opennutrition
+      dbms: postgresql
+      comment: 'Every CJK block through U+323AF, and keys that kept U+A000-U+F8FF rewritten (upstream 0021).'
+      changes:
+        - sqlFile:
+            path: search_text_han_ext.postgresql.sql
+            relativeToChangelogFile: true
+            splitStatements: true
+            stripComments: true
+  - changeSet:
+      id: '0005-zh-hans-locale'
+      author: opennutrition
+      comment: 'Accounts saved with a bare zh (or a region tag) move to the script subtag the app uses (upstream 0021).'
+      changes:
+        - update:
+            tableName: users
+            columns:
+              - column:
+                  name: locale
+                  value: zh-Hans
+            where: "lower(locale) IN ('zh', 'zh-cn', 'zh-sg', 'zh-hans')"

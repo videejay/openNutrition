@@ -51,7 +51,7 @@ export function AddSheet({ open, onClose, date, meal }: { open: boolean; onClose
   async function logMeal(id: string, name: string) {
     try {
       await api(`/api/v1/saved-meals/${id}/log`, { body: { date: d, mealSlot: m } })
-      invalidate('/api/v1/diary/', '/api/v1/analytics/', '/api/v1/foods/recent')
+      invalidate('/api/v1/diary/', '/api/v1/analytics/', '/api/v1/foods/recent', '/api/v1/foods/frequent')
       toast(t('add.logged', { name }))
     } catch (e) {
       toast(errorText(e, t), true)

@@ -157,6 +157,7 @@ describe('edge swipe back', () => {
     expect(edgeSwipeEnabled({ ios: true, android: false, standalone: true })).toBe(true)
     expect(edgeSwipeEnabled({ ios: true, android: false, standalone: false })).toBe(false)
     expect(edgeSwipeEnabled({ ios: false, android: false, standalone: true })).toBe(false)
+    expect(edgeSwipeEnabled({ ios: true, android: false, standalone: false, native: true })).toBe(true) // #44
     expect(detectPlatform({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7)', maxTouchPoints: 5 })).toEqual({ ios: false, android: true })
     expect(detectPlatform({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 5 }).ios).toBe(true) // iPadOS
     expect(detectPlatform({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 0 }).ios).toBe(false)

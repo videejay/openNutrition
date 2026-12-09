@@ -20,7 +20,7 @@ test("what's new shows once", async ({ page }) => {
   await page.request.patch('/api/v1/me', { data: { settings: { onboarded: true, gettingStartedDone: true } } })
   await page.goto('/')
   const card = page.locator('section', { has: page.getByRole('heading', { name: "What's new" }) })
-  await expect(card.getByRole('link', { name: /Pick your colour/ })).toBeVisible()
+  await expect(card.getByRole('link', { name: /Your Stats, your order/ })).toBeVisible()
   await card.getByRole('button', { name: 'Got it' }).click()
   await expect(page.getByRole('heading', { name: "What's new" })).toHaveCount(0)
   await page.reload()

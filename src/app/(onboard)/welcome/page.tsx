@@ -6,7 +6,7 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityRings } from '@/components/ActivityRings'
-import { MAX_RINGS, ringColor, userRings } from '@/lib/client/rings'
+import { DEFAULT_RINGS, MAX_RINGS, ringColor, userRings } from '@/lib/client/rings'
 import { useApp } from '@/components/AppProvider'
 import Icon from '@/components/Icon'
 import { Mark } from '@/components/Logo'
@@ -48,6 +48,14 @@ export default function WelcomePage() {
   const steps = params.get('step') === 'goal' ? TARGETS_ONLY : FULL
   const imperial = user.unitSystem === 'imperial'
   const p = user.settings.profile
+  // the rings and dots wear the colours picked in Settings, Rings (#45), not the defaults
+  const ownRings = userRings(user).filter((r) => r.metric !== 'supplements')
+  const myRings = ownRings.length ? ownRings : DEFAULT_RINGS
+  const dotColor = (k: string) => {
+    const r = myRings.find((x) => x.metric === k)
+    if (r) return ringColor(r.color)
+    return ({ energy: ringColor('pearl'), protein: ringColor('coral'), carbohydrate: ringColor('sky'), fat: 'var(--fat)', fibre: 'var(--grey)', water: 'var(--rc-sky)' } as Record<string, string>)[k]
+  }
 
   const [step, setStep] = useState<Step>(steps[0])
   const [dir, setDir] = useState<1 | -1>(1)
@@ -104,6 +112,23 @@ export default function WelcomePage() {
     const r = await api<{ user: User }>('/api/v1/me', { method: 'PATCH', body })
     setUser(r.user)
   }
+  // the numbers already typed are converted, not cleared, when the units change
+  function switchUnits(to: 'metric' | 'imperial') {
+    if (to === user.unitSystem) return
+    const toImp = to === 'imperial'
+    if (height !== null) setHeight(Math.round(toImp ? height / 2.54 : height * 2.54))
+    if (weightIn != null) setWeight(Math.round((toImp ? weightIn * 2.2046226218 : weightIn / 2.2046226218) * 10) / 10)
+    setUser({ ...user, unitSystem: to })
+    patchMe({ unitSystem: to }).catch((e) => toast(errorText(e, t), true))
+  }
+  // first run in the US (or Liberia, Myanmar): the body step starts in feet and pounds, one tap to change
+  const guessed = useRef(false)
+  useEffect(() => {
+    if (step !== 'body' || guessed.current || fromSettings || user.settings.onboarded || user.unitSystem !== 'metric') return
+    guessed.current = true
+    if (height === null && weightIn === undefined && /-(US|LR|MM)\b/i.test(navigator.language)) patchMe({ unitSystem: 'imperial' }).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step])
   async function skip() {
     if (fromSettings) return goBack(router, '/settings')
     try {
@@ -200,7 +225,7 @@ export default function WelcomePage() {
         {step === 'intro' && (
           <div className="wz-intro">
             <div className="wz-hero">
-              <ActivityRings draw size={168} rings={[{ value: 1, goal: 1, color: ringColor('pearl') }, { value: 0.8, goal: 1, color: ringColor('coral') }, { value: 0.62, goal: 1, color: ringColor('sky') }]} />
+              <ActivityRings draw size={168} rings={myRings.map((r, i) => ({ value: [1, 0.8, 0.62, 0.45][i] ?? 0.5, goal: 1, color: ringColor(r.color) }))} />
               <span className="wz-hero-logo"><Mark size={52} rounded={false} /></span>
             </div>
             <h1 className="wz-h">{t('welcome.hello', { name: user.displayName.split(' ')[0] })}</h1>
@@ -262,9 +287,13 @@ export default function WelcomePage() {
                 </div>
               )}
             </div>
-            <div className="wz-nums stagger" style={{ '--i': 1 } as React.CSSProperties}>
+            {/* units right where the numbers are typed (feedback 12-08): nobody should convert by hand */}
+            <div className="stagger" style={{ '--i': 1 } as React.CSSProperties}>
+              <Segmented label={t('settings.unitSystem')} value={user.unitSystem} onChange={switchUnits} options={[{ value: 'metric', label: 'cm · kg' }, { value: 'imperial', label: 'ft · lb' }]} />
+            </div>
+            <div className={'wz-nums stagger' + (imperial ? ' imp' : '')} style={{ '--i': 1 } as React.CSSProperties}>
               <BigNum label={t('welcome.birthYear')} value={birthYear} onChange={setBirthYear} placeholder={String(year - 28)} />
-              <BigNum label={t('welcome.height')} unit={imperial ? 'in' : 'cm'} value={height} onChange={setHeight} placeholder={imperial ? '70' : '178'} />
+              {imperial ? <FeetInches label={t('welcome.height')} value={height} onChange={setHeight} /> : <BigNum label={t('welcome.height')} unit="cm" value={height} onChange={setHeight} placeholder="178" />}
               <BigNum label={t('welcome.weight')} unit={fmt.weightUnit} value={weight} onChange={setWeight} placeholder={imperial ? '170' : '78'} />
             </div>
             <details className="fold stagger" style={{ '--i': 2 } as React.CSSProperties} open={resting !== null}>
@@ -316,7 +345,7 @@ export default function WelcomePage() {
             <h1 className="wz-h">{t('welcome.result.title')}</h1>
             <p className="wz-p">{t('welcome.result.sub')}</p>
             <div className="wz-result">
-              <ActivityRings draw size={150} rings={[{ value: 1, goal: 1, color: ringColor('pearl') }, { value: 1, goal: 1, color: ringColor('coral') }, { value: 1, goal: 1, color: ringColor('sky') }]} />
+              <ActivityRings draw size={150} rings={myRings.map((r) => ({ value: 1, goal: 1, color: ringColor(r.color) }))} />
               <div className="wz-energy">
                 <span className="num"><CountUp value={final.energy ?? 0} format={(v) => fmt.energyNum(v)} /></span>
                 <small>{fmt.energyUnit} {t('welcome.perDay')}</small>
@@ -325,7 +354,7 @@ export default function WelcomePage() {
             <div className="sect-b mb-3">
               {(['energy', 'protein', 'carbohydrate', 'fat', 'fibre', 'water'] as const).map((k, i) => (
                 <div key={k} className="lrow stagger" style={{ '--i': i } as React.CSSProperties}>
-                  <span className="t-dot" style={{ background: [ringColor('pearl'), ringColor('coral'), ringColor('sky'), 'var(--fat)', 'var(--grey)', 'var(--rc-sky)'][i] }} />
+                  <span className="t-dot" style={{ background: dotColor(k) }} />
                   <span className="lrow-m"><span className="lrow-t">{t(`nutrient.${k}` as MessageKey)}</span></span>
                   {editing ? (
                     <NumberInput
@@ -496,6 +525,24 @@ function BigNum({ label, unit, value, onChange, placeholder }: { label: string; 
         {unit && <span className="muted">{unit}</span>}
       </span>
     </label>
+  )
+}
+
+/** Height in feet and inches, kept as total inches. */
+function FeetInches({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) {
+  const ft = value === null ? null : Math.floor(value / 12)
+  const inch = value === null ? null : value % 12
+  const set = (f: number | null, i: number | null) => onChange(f === null && i === null ? null : (f ?? 0) * 12 + (i ?? 0))
+  return (
+    <div className="wz-num wz-ftin" role="group" aria-label={label}>
+      <span className="small muted">{label}</span>
+      <span className="flex items-baseline gap-1">
+        <NumberInput className="wz-num-in num" value={ft} onChange={(f) => set(f, inch)} placeholder="5" ariaLabel={`${label} (ft)`} />
+        <span className="muted">ft</span>
+        <NumberInput className="wz-num-in num" value={inch} onChange={(i) => set(ft, i === null ? null : Math.min(11, i))} placeholder="10" ariaLabel={`${label} (in)`} />
+        <span className="muted">in</span>
+      </span>
+    </div>
   )
 }
 

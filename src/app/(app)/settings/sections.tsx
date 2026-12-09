@@ -12,8 +12,10 @@ import { UpdatesPage } from './Updates'
 import { IS_LOCAL } from '@/lib/client/local'
 import { saveFromApi } from '@/lib/client/saveFile'
 import { PhoneBackup } from './PhoneBackup'
-import { LookPage, NotificationsPage, TodaySettingsPage } from './personal'
+import { LookPage, NotificationsPage, TodaySettingsPage, StatsSettingsPage } from './personal'
 import { usePatchMe } from './usePatchMe'
+import { PlanPage } from './plan'
+import { countryCodes } from '@/lib/offCountry'
 import { NumberInput, Row, Section, Segmented, SelectRow, Sheet, Stepper, Switch, toast, errorText } from '@/components/ui'
 import { LOCALES } from '@/i18n'
 import { MEAL_TINT, mealIcon, nutrientIcon } from '@/lib/client/icons'
@@ -29,7 +31,6 @@ import { ALLERGENS } from '@/lib/allergens'
 import { DEFAULT_DAY_TARGETS, balanceWeek, weekBalance } from '@/lib/dayTargets'
 import { intlLocale } from '@/i18n/locales'
 import { INSULIN_CSV, InsulinSettingsPage } from '@/components/Insulin'
-import { OFF_COUNTRIES, countryName, offCountryTag } from '@/lib/off-countries'
 
 export const PAGES = {
   targets: { title: 'settings.targets', icon: 'target', tint: 'var(--green)' },
@@ -38,12 +39,13 @@ export const PAGES = {
   notifications: { title: 'notif.title', icon: 'bell', tint: 'var(--red)' },
   meals: { title: 'settings.meals', icon: 'utensils', tint: 'var(--orange)' },
   insulin: { title: 'insulin.title', icon: 'syringe', tint: 'var(--red)' },
+  plan: { title: 'mplan.title', icon: 'calendar', tint: 'var(--green)', parent: 'meals' },
   general: { title: 'settings.general', icon: 'globe', tint: 'var(--teal)' },
   look: { title: 'look.title', icon: 'moon', tint: 'var(--indigo)' },
   // a page under Look & Today: its back button goes there, and the settings root does not list it
   today: { title: 'today.custom.title', icon: 'house', tint: 'var(--orange)', parent: 'look' },
+  stats: { title: 'stats.custom.title', icon: 'chartLine', tint: 'var(--teal)', parent: 'look' },
   photos: { title: 'settings.ai', icon: 'sparkles', tint: 'var(--purple)' },
-  off: { title: 'off.title', icon: 'barcode', tint: 'var(--teal)' },
   data: { title: 'settings.data', icon: 'lock', tint: 'var(--blue)' },
   import: { title: 'import.title', icon: 'download', tint: 'var(--indigo)' },
   account: { title: 'settings.account', icon: 'person', tint: 'var(--grey)' },
@@ -66,18 +68,20 @@ export function SettingsPageBody({ page }: { page: PageId }) {
       return <MealsPage />
     case 'insulin':
       return <InsulinSettingsPage />
+    case 'plan':
+      return <PlanPage />
     case 'general':
       return <GeneralPage />
     case 'look':
       return <LookPage />
     case 'today':
       return <TodaySettingsPage />
+    case 'stats':
+      return <StatsSettingsPage />
     case 'notifications':
       return <NotificationsPage />
     case 'photos':
       return <PhotosPage />
-    case 'off':
-      return <OffPage />
     case 'data':
       return <DataPage />
     case 'import':
@@ -577,6 +581,9 @@ function MealsPage() {
   const dirty = JSON.stringify(slots) !== JSON.stringify(user.settings.mealSlots)
   return (
     <>
+      <Section>
+        <SettingsLink id="plan" value={user.settings.mealPlan?.length ? String(user.settings.mealPlan.length) : undefined} subtitle={t('mplan.sub')} />
+      </Section>
       <Section footer={t('settings.mealsHint')}>
         {slots.map((s, i) => (
           <div key={s.id} className="lrow">
@@ -600,6 +607,14 @@ function MealsPage() {
 }
 
 // ------------------------------------------------------------------ general --
+
+/** Countries in the person's language, sorted by name (for the Open Food Facts country) */
+function countryOptions(locale: string) {
+  const names = new Intl.DisplayNames([locale], { type: 'region' })
+  return countryCodes()
+    .map((code) => ({ code, name: names.of(code) ?? code }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale))
+}
 
 function GeneralPage() {
   const { t, user } = useApp()
@@ -631,6 +646,16 @@ function GeneralPage() {
         </div>
         <div className="sect-f">{t('allergen.hint')}</div>
       </section>
+      <Section title={t('offc.title')} footer={t('offc.hint')}>
+        <div className="lrow">
+          <span className="lrow-i" style={{ '--tint': 'var(--blue)' } as React.CSSProperties}><Icon name="mapPin" /></span>
+          <span className="lrow-m"><span className="lrow-t">{t('offc.country')}</span></span>
+          <select className="field on2 !w-auto max-w-[52%]" value={user.settings.offCountry ?? ''} onChange={(e) => patch({ settings: { offCountry: e.target.value || null } })} aria-label={t('offc.country')}>
+            <option value="">{t('offc.everywhere')}</option>
+            {countryOptions(user.locale).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </select>
+        </div>
+      </Section>
       <Section title={t('settings.units')}>
         <div className="lrow">
           <span className="lrow-i" style={{ '--tint': 'var(--teal)' } as React.CSSProperties}><Icon name="scale" /></span>
@@ -654,28 +679,6 @@ function GeneralPage() {
         />
       </Section>
     </>
-  )
-}
-
-// ---------------------------------------------------------- open food facts --
-
-function OffPage() {
-  const { t, user } = useApp()
-  const patch = usePatchMe()
-  const locale = intlLocale(user.locale)
-  const countries = OFF_COUNTRIES.map((code) => ({ value: code as string, label: countryName(code, locale) })).sort((a, b) => a.label.localeCompare(b.label, locale))
-  return (
-    <Section footer={t('off.countryHint')}>
-      <SelectRow
-        icon="globe"
-        tint="var(--teal)"
-        title={t('off.country')}
-        value={offCountryTag(user.settings.offCountry) ? user.settings.offCountry! : ''}
-        options={[{ value: '', label: t('off.none') }, ...countries]}
-        searchPlaceholder={t('off.search')}
-        onChange={(code) => patch({ settings: { offCountry: code || null } })}
-      />
-    </Section>
   )
 }
 

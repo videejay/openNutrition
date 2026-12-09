@@ -42,6 +42,7 @@ export const ROUTES: [string, () => Promise<unknown>][] = [
   ["/api/v1/foods/categories", () => import("../src/app/api/v1/foods/categories/route")],
   ["/api/v1/foods/describe", () => import("../src/app/api/v1/foods/describe/route")],
   ["/api/v1/foods/external-search", () => import("../src/app/api/v1/foods/external-search/route")],
+  ["/api/v1/foods/frequent", () => import("../src/app/api/v1/foods/frequent/route")],
   ["/api/v1/foods/recent-searches", () => import("../src/app/api/v1/foods/recent-searches/route")],
   ["/api/v1/foods/recent", () => import("../src/app/api/v1/foods/recent/route")],
   ["/api/v1/foods", () => import("../src/app/api/v1/foods/route")],

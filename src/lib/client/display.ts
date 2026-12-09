@@ -102,21 +102,49 @@ export function textScaleFor(text: TextSize, win?: Window): number {
   return text === 'default' ? systemTextScale(win) : TEXT_SIZES[text]
 }
 
+/** iPhone or iPad, in Safari, a home-screen app or the app's WKWebView. */
+function isIos(win: Window): boolean {
+  if (supportsAppleBody(win)) return true
+  const nav = win.navigator as Navigator | undefined
+  return !!nav && (/iPhone|iPad|iPod/.test(nav.userAgent ?? '') || (/Macintosh/.test(nav.userAgent ?? '') && (nav.maxTouchPoints ?? 0) > 1))
+}
+
+/** Adds maximum-scale=1 to every viewport tag that lacks it; true when one changed. */
+function capViewport(doc: Document): boolean {
+  let changed = false
+  for (const meta of Array.from(doc.querySelectorAll('meta[name="viewport"]'))) {
+    const content = meta.getAttribute('content') ?? ''
+    if (/maximum-scale/.test(content)) continue
+    meta.setAttribute('content', content ? `${content}, maximum-scale=1` : 'width=device-width, initial-scale=1, maximum-scale=1')
+    changed = true
+  }
+  return changed
+}
+
+let watching = false
 /**
  * iOS zooms the whole page in when a text field under 16px gets focus, and leaves it zoomed: the
- * title slid under the status bar and the tab bar was cut on the right (#9). With Text size below
- * "Default" every field is under 16px. On iOS only, `maximum-scale=1` stops that zoom; Safari still
- * lets people pinch-zoom (it ignores the limit for pinching since iOS 10). Elsewhere nothing changes,
- * so pinch-zoom on Android stays as it is.
+ * title slid under the status bar and the page was cut on the right (#9, #65, TestFlight). With
+ * Text size below "Default" every field is under 16px. On iOS only, `maximum-scale=1` stops that
+ * zoom; Safari still lets people pinch-zoom (it ignores the limit for pinching since iOS 10).
+ * Elsewhere nothing changes, so pinch-zoom on Android stays as it is.
+ *
+ * It has to keep watching: React matches the tags in <head> by their content, so once this edits
+ * the viewport tag before hydration React no longer recognises it and adds its own copy without
+ * the limit, and iOS goes by the last one. The iPhone app injects the same rule natively
+ * (MainViewController.swift), for servers that run an older version of this.
  */
 export function stopIosFocusZoom(win: Window | undefined = typeof window === 'undefined' ? undefined : window): boolean {
   try {
-    if (!win || !supportsAppleBody(win)) return false
-    const meta = win.document.querySelector('meta[name="viewport"]')
-    const content = meta?.getAttribute('content') ?? ''
-    if (!meta || /maximum-scale/.test(content)) return false
-    meta.setAttribute('content', content ? `${content}, maximum-scale=1` : 'width=device-width, initial-scale=1, maximum-scale=1')
-    return true
+    if (!win || !isIos(win)) return false
+    const doc = win.document
+    const changed = capViewport(doc)
+    const MO = (win as Window & { MutationObserver?: typeof MutationObserver }).MutationObserver
+    if (!watching && MO && doc.head) {
+      watching = true
+      new MO(() => capViewport(doc)).observe(doc.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['content'] })
+    }
+    return changed
   } catch {
     return false
   }
@@ -196,4 +224,5 @@ export const BOOT_SCRIPT =
 export function _resetDisplay() {
   less = false
   patched = false
+  watching = false
 }

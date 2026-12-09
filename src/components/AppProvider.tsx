@@ -74,7 +74,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setOutboxUser(userId)
     const t = translator(locale)
     onOutbox(
-      () => invalidate('/api/v1/diary/', '/api/v1/analytics/', '/api/v1/stack', '/api/v1/intakes', '/api/v1/body-weights', '/api/v1/foods/recent'),
+      () => invalidate('/api/v1/diary/', '/api/v1/analytics/', '/api/v1/stack', '/api/v1/intakes', '/api/v1/body-weights', '/api/v1/foods/recent', '/api/v1/foods/frequent'),
       (label, message) => toast(t('sync.failed', { name: label || t('sync.change'), message }), true),
     )
   }, [userId, locale])

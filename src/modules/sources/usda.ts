@@ -124,7 +124,12 @@ export function normalizeFdcFood(food: any): NormalizedFood | null {
     const raw = p.measureUnit?.name && p.measureUnit.name !== 'undetermined' ? p.measureUnit.name : ''
     // RACC = FDA "reference amount customarily consumed"
     const unitName = raw === 'RACC' ? 'reference serving' : raw
-    const label = [p.amount ?? p.value ?? '', unitName, p.modifier || p.portionDescription || ''].join(' ').replace(/\s+/g, ' ').trim()
+    // survey foods (FNDDS) put a code in modifier ("60710") and the words in portionDescription ("1 large");
+    // a code is no label, and "Quantity not specified" is no portion anybody picks
+    const modifier = p.modifier && !/^\d+$/.test(String(p.modifier).trim()) ? String(p.modifier) : ''
+    const desc = String(p.portionDescription ?? '').trim()
+    if (!modifier && /^quantity not specified$/i.test(desc)) continue
+    const label = (modifier || !desc ? [p.amount ?? p.value ?? '', unitName, modifier] : /^\d/.test(desc) ? [desc] : [p.amount ?? p.value ?? '', unitName, desc]).join(' ').replace(/\s+/g, ' ').trim()
     servings.push({ id: `p${p.id ?? servings.length}`, label: (label || `${p.gramWeight} g`).slice(0, 80), quantity: p.gramWeight, unit: 'g' })
   }
   // Branded foods: a label serving in g or ml

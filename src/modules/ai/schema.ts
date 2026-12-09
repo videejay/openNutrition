@@ -75,7 +75,7 @@ Rules:
 - List hidden or ambiguous things (oil, sauces, dressings, sugar in drinks, portion size behind other food) in uncertainties, at most 4 short items.
 - If the photo does not show food, set isFood to false and foods to [].`
 
-const LANGUAGES: Record<string, string> = { de: 'German (Swiss spelling: always ss, never the sharp s)', fr: 'French', it: 'Italian', es: 'Spanish', pt: 'European Portuguese', vi: 'Vietnamese' }
+const LANGUAGES: Record<string, string> = { de: 'German (Swiss spelling: always ss, never the sharp s)', fr: 'French', it: 'Italian', es: 'Spanish', pt: 'European Portuguese', vi: 'Vietnamese', 'zh-Hans': 'Simplified Chinese as written in mainland China', 'zh-Hant': 'Traditional Chinese as written in Taiwan' }
 
 /** The prompt for one user: names stay English for the food database, the rest in their language. */
 export function promptFor(locale: string): string {

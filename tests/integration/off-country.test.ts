@@ -1,65 +1,62 @@
-// The Open Food Facts search can be limited to the person's preferred country.
+import { readFileSync } from 'node:fs'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { call, freshDb, signUp } from '../helpers'
 import { POST as external } from '@/app/api/v1/foods/external-search/route'
-import { PATCH as updateMe } from '@/app/api/v1/me/route'
-import { OFF_COUNTRIES, countryName, offCountryTag } from '@/lib/off-countries'
+import { PATCH as patchMe } from '@/app/api/v1/me/route'
+import { countryCodes, offCountryTag } from '@/lib/offCountry'
 import { resetRateLimits } from '@/server/ratelimit'
 
+const nutella = JSON.parse(readFileSync(new URL('../fixtures/off-3017620422003.json', import.meta.url), 'utf8'))
 let h: Awaited<ReturnType<typeof freshDb>>
-let alice: Awaited<ReturnType<typeof signUp>>
-const urls: URL[] = []
-
+let ola: Awaited<ReturnType<typeof signUp>>
 beforeAll(async () => {
   h = await freshDb()
-  alice = await signUp('alice')
+  ola = await signUp('ola')
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
   resetRateLimits()
 })
 afterAll(() => h.close())
-afterEach(() => vi.unstubAllGlobals())
 
-const search = (body: Record<string, unknown>) => {
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    urls.push(new URL(url))
-    return new Response(JSON.stringify({ products: [] }))
-  }))
-  return call(external, 'POST', '/x', { cookie: alice.cookie, body: { provider: 'off', q: 'cruschelle', ...body } })
+const offSearch = () => {
+  const f = vi.fn(async (_url: string) => new Response(JSON.stringify({ count: 1, products: [nutella.product] }), { status: 200 }))
+  vi.stubGlobal('fetch', f)
+  return f
 }
-const setCountry = (offCountry: string | null) => call(updateMe, 'PATCH', '/x', { cookie: alice.cookie, body: { settings: { offCountry } } })
 
-describe('searching Open Food Facts in my country', () => {
-  it('maps country codes to the tags Open Food Facts uses', () => {
-    expect(offCountryTag('IT')).toBe('italy')
-    expect(offCountryTag('GB')).toBe('united-kingdom')
-    expect(offCountryTag('TR')).toBe('turkey')
-    expect(offCountryTag('XX')).toBeNull()
-    expect(offCountryTag(null)).toBeNull()
-    expect(OFF_COUNTRIES.length).toBeGreaterThan(200)
-    expect(countryName('IT', 'it')).toBe('Italia')
+describe('Open Food Facts country (#59)', () => {
+  it('names countries the way Open Food Facts files them', () => {
+    expect(offCountryTag('CH')).toBe('en:switzerland')
+    expect(offCountryTag('GB')).toBe('en:united-kingdom')
+    expect(offCountryTag('US')).toBe('en:united-states')
+    expect(offCountryTag('CZ')).toBe('en:czech-republic')
+    expect(offCountryTag('BA')).toBe('en:bosnia-and-herzegovina')
+    expect(offCountryTag('LC')).toBe('en:saint-lucia')
+    expect(offCountryTag('ch')).toBeNull()
+    expect(offCountryTag('EU')).toBeNull()
+    expect(countryCodes()).toContain('IT')
+    expect(countryCodes()).not.toContain('EU')
   })
 
-  it('searches everywhere unless asked, and refuses "in my country" while none is chosen', async () => {
-    urls.length = 0
-    expect((await search({})).status).toBe(200)
-    expect(urls[0].searchParams.has('tag_0')).toBe(false)
-    const r = await search({ inMyCountry: true })
-    expect(r.status).toBe(400)
-    expect(r.json.error.code).toBe('no_country')
-    expect(urls).toHaveLength(1)
+  it('searches in the chosen country only when asked, and everywhere otherwise', async () => {
+    expect((await call(patchMe, 'PATCH', '/x', { cookie: ola.cookie, body: { settings: { offCountry: 'IT' } } })).json.user.settings.offCountry).toBe('IT')
+    let f = offSearch()
+    expect((await call(external, 'POST', '/x', { cookie: ola.cookie, body: { provider: 'off', q: 'nutella', inCountry: true } })).status).toBe(200)
+    const url = new URL(String(f.mock.calls[0][0]))
+    expect(url.searchParams.get('tagtype_0')).toBe('countries')
+    expect(url.searchParams.get('tag_0')).toBe('en:italy')
+    f = offSearch()
+    await call(external, 'POST', '/x', { cookie: ola.cookie, body: { provider: 'off', q: 'nutella' } })
+    expect(new URL(String(f.mock.calls[0][0])).searchParams.get('tag_0')).toBeNull()
   })
 
-  it('adds the saved country to the search when asked, and only then', async () => {
-    expect((await setCountry('IT')).status).toBe(200)
-    urls.length = 0
-    expect((await search({ inMyCountry: true })).status).toBe(200)
-    expect(Object.fromEntries(urls[0].searchParams)).toMatchObject({ search_terms: 'cruschelle', tagtype_0: 'countries', tag_contains_0: 'contains', tag_0: 'italy' })
-    await search({})
-    expect(urls[1].searchParams.has('tag_0')).toBe(false)
-  })
-
-  it('keeps only real countries in the account, and can be cleared', async () => {
-    expect((await setCountry('italy')).status).toBe(400)
-    expect((await setCountry(null)).status).toBe(200)
-    expect((await search({ inMyCountry: true })).status).toBe(400)
+  it('takes no country without one set, and refuses a made-up one', async () => {
+    await call(patchMe, 'PATCH', '/x', { cookie: ola.cookie, body: { settings: { offCountry: null } } })
+    const f = offSearch()
+    await call(external, 'POST', '/x', { cookie: ola.cookie, body: { provider: 'off', q: 'nutella', inCountry: true } })
+    expect(new URL(String(f.mock.calls[0][0])).searchParams.get('tag_0')).toBeNull()
+    expect((await call(patchMe, 'PATCH', '/x', { cookie: ola.cookie, body: { settings: { offCountry: 'QQ' } } })).status).toBe(400)
+    expect((await call(patchMe, 'PATCH', '/x', { cookie: ola.cookie, body: { settings: { offCountry: 'switzerland' } } })).status).toBe(400)
   })
 })

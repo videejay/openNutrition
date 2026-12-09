@@ -23,6 +23,15 @@ export const LICENSES = {
     attribution: 'Swiss Food Composition Database, Federal Food Safety and Veterinary Office (FSVO), naehrwertdaten.ch',
     redistributable: true,
   },
+  tfda: {
+    id: 'OGDL-Taiwan-1.0',
+    name: 'Open Government Data License, version 1.0 (Taiwan)',
+    url: 'https://data.gov.tw/license',
+    // the licence's fixed release statement; tfdaAttribution() puts agency, year and dataset version before it
+    attribution:
+      '此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。政府資料開放授權條款：https://data.gov.tw/license',
+    redistributable: true,
+  },
   dsld: {
     id: 'US-PD',
     name: 'U.S. Government work (public domain)',

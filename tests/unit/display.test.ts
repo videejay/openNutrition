@@ -111,7 +111,7 @@ describe('iOS focus zoom (#9)', () => {
   const page = (apple: boolean, content = 'width=device-width, initial-scale=1, viewport-fit=cover') => {
     const attrs = new Map([['content', content]])
     const meta = { getAttribute: (k: string) => attrs.get(k) ?? null, setAttribute: (k: string, v: string) => void attrs.set(k, v) }
-    const win = { document: { querySelector: () => meta }, CSS: { supports: () => apple } } as unknown as Window
+    const win = { document: { querySelectorAll: () => [meta] }, CSS: { supports: () => apple }, navigator: { userAgent: 'test', maxTouchPoints: 0 } } as unknown as Window
     return { win, attrs }
   }
   it('on iOS, the viewport stops zooming in on a small text field', () => {
@@ -124,6 +124,23 @@ describe('iOS focus zoom (#9)', () => {
     const p = page(false)
     expect(stopIosFocusZoom(p.win)).toBe(false)
     expect(p.attrs.get('content')).not.toContain('maximum-scale')
+  })
+  it('caps the copy React adds after hydration too', () => {
+    const mk = (content: string) => {
+      const attrs = new Map([['content', content]])
+      return { attrs, getAttribute: (k: string) => attrs.get(k) ?? null, setAttribute: (k: string, v: string) => void attrs.set(k, v) }
+    }
+    const metas = [mk('width=device-width, initial-scale=1')]
+    let onChange = () => {}
+    class MO {
+      constructor(cb: () => void) { onChange = cb }
+      observe() {}
+    }
+    const win = { document: { head: {}, querySelectorAll: () => metas }, CSS: { supports: () => false }, navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', maxTouchPoints: 5 }, MutationObserver: MO } as unknown as Window
+    expect(stopIosFocusZoom(win)).toBe(true)
+    metas.push(mk('width=device-width, initial-scale=1'))
+    onChange()
+    expect(metas.map((m) => m.attrs.get('content'))).toEqual(['width=device-width, initial-scale=1, maximum-scale=1', 'width=device-width, initial-scale=1, maximum-scale=1'])
   })
 })
 

@@ -14,6 +14,10 @@ export interface LastPortion {
   meal_slot: string
 }
 
+export interface FrequentFood extends LastPortion {
+  times: number | string
+}
+
 export function diaryRepo({ db, dialect, t }: RepoCtx) {
   const d = t.diaryEntries
   const own = (userId: string, id: string) => and(eq(d.id, id), eq(d.userId, userId))
@@ -36,6 +40,16 @@ export function diaryRepo({ db, dialect, t }: RepoCtx) {
     },
     async remove(userId: string, id: string) {
       await db.delete(d).where(own(userId, id))
+    },
+    /** Of these entries, the ones in this person's meal (id and place in it). */
+    inMeal: (userId: string, date: string, slot: string, ids: string[]) =>
+      db.select({ id: d.id, position: d.position }).from(d).where(and(eq(d.userId, userId), eq(d.date, date), eq(d.mealSlot, slot), inArray(d.id, ids))),
+    /** These entries are that saved meal: planned on their own day, it shows as eaten. */
+    async markSavedMeal(userId: string, ids: string[], savedMealId: string) {
+      if (ids.length) await db.update(d).set({ savedMealId }).where(and(eq(d.userId, userId), inArray(d.id, ids)))
+    },
+    async removeMany(userId: string, ids: string[]) {
+      if (ids.length) await db.delete(d).where(and(eq(d.userId, userId), inArray(d.id, ids)))
     },
     /** The entries of a day (or one meal of it), in the order they were logged. */
     entriesOf(userId: string, date: string, mealSlot?: string) {
@@ -90,6 +104,34 @@ export function diaryRepo({ db, dialect, t }: RepoCtx) {
           from ${d} where ${d.userId} = ${userId} and ${d.foodId} is not null
         ) last_portions where rn = 1 order by created_at desc limit ${limit}`)
       return dialect.rows<LastPortion>(res)
+    },
+
+    /**
+     * Foods logged at least twice between two dates (with a meal, in that meal only), most often first,
+     * with the amount used last. Window functions instead of Postgres's DISTINCT ON and ::int: MariaDB
+     * runs the same query.
+     */
+    async frequentFoods(userId: string, from: string, to: string, meal: string | undefined, limit: number): Promise<FrequentFood[]> {
+      const inMeal = meal ? sql`and ${d.mealSlot} = ${meal}` : sql``
+      const res = await db.execute(sql`
+        with counted as (
+          select ${d.foodId} as food_id, count(*) as times, max(${d.createdAt}) as latest
+          from ${d}
+          where ${d.userId} = ${userId} and ${d.foodId} is not null and ${d.date} >= ${from} and ${d.date} <= ${to} ${inMeal}
+          group by ${d.foodId} having count(*) >= 2
+          order by times desc, latest desc limit ${limit}
+        ), last_used as (
+          select food_id, amount, unit, meal_slot from (
+            select ${d.foodId} as food_id, ${d.amount} as amount, ${d.unit} as unit, ${d.mealSlot} as meal_slot,
+                   row_number() over (partition by ${d.foodId} order by ${d.createdAt} desc) as rn
+            from ${d}
+            where ${d.userId} = ${userId} and ${d.foodId} in (select food_id from counted) and ${d.date} <= ${to} ${inMeal}
+          ) ranked where rn = 1
+        )
+        select c.food_id, c.times, l.amount, l.unit, l.meal_slot
+        from counted c join last_used l on l.food_id = c.food_id
+        order by c.times desc, c.latest desc`)
+      return dialect.rows<FrequentFood>(res)
     },
 
     // ------------------------------------------------------------------ notes --
