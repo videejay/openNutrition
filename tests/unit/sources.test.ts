@@ -190,6 +190,34 @@ describe('Open Food Facts bulk export with nutrition.input_sets (#34)', () => {
     const f = normalizeOffProduct({ ...base, nutrition: { input_sets: [{ source: 'estimate', per: '100g', nutrients: { 'energy-kcal': { value: 50, unit: 'kcal' } } }] } })!
     expect(f.qualityFlags).toContain('no_nutrition_data')
   })
+  it('fills what the 100 g column lacks from the serving column (#89)', () => {
+    const f = normalizeOffProduct({
+      ...base,
+      serving_quantity: 200,
+      serving_size: '200 ml',
+      nutrition: {
+        input_sets: [
+          { source: 'packaging', preparation: 'as_sold', per: '100g', nutrients: { calcium: { value: 120, unit: 'mg' } } },
+          { source: 'packaging', preparation: 'as_sold', per: 'serving', nutrients: { 'energy-kcal': { value: 92, unit: 'kcal' }, proteins: { value: 6.2, unit: 'g' }, calcium: { value: 999, unit: 'mg' } } },
+        ],
+      },
+    })!
+    expect(f.nutrients.energy).toBeCloseTo(46)
+    expect(f.nutrients.protein).toBeCloseTo(3.1)
+    expect(Math.round(f.nutrients.calcium!)).toBe(120) // the 100 g value wins where both have one
+    expect(f.qualityFlags).toContain('filled_from_serving')
+    expect(f.basisUnit).toBe('g')
+  })
+  it('the legacy nutriments shape fills the same gaps', () => {
+    const f = normalizeOffProduct({ ...base, serving_quantity: 50, nutriments: { calcium_100g: 0.1, 'energy-kcal_serving': 100, fat_serving: 5 } })!
+    expect(f.nutrients.energy).toBe(200)
+    expect(f.nutrients.fat).toBe(10)
+  })
+  it('without a serving size a sparse 100 g column stays as it is', () => {
+    const f = normalizeOffProduct({ ...base, nutriments: { calcium_100g: 0.1, 'energy-kcal_serving': 100 } })!
+    expect(f.nutrients.energy).toBeUndefined()
+    expect(f.qualityFlags).not.toContain('filled_from_serving')
+  })
   it('flags impossible values per 100 g', () => {
     const f = normalizeOffProduct({ ...base, nutriments: { 'energy-kcal_100g': 1650, proteins_100g: 12 } })!
     expect(f.qualityFlags).toContain('implausible')

@@ -2,7 +2,7 @@
 // The on-phone app, while its database starts: on the very first start the food catalogue is
 // unpacked, which takes a few seconds, and a blank skeleton alone would look stuck.
 import { useEffect, useState } from 'react'
-import { translator } from '@/i18n'
+import { useT } from '@/i18n/client'
 import { pickLocale } from '@/i18n/locales'
 import { hideBoot, holdBoot } from '@/lib/client/boot'
 
@@ -22,7 +22,7 @@ export function LocalBoot() {
       off()
     }
   }, [])
-  const t = translator(pickLocale(typeof navigator === 'undefined' ? null : navigator.language))
+  const t = useT(pickLocale(typeof navigator === 'undefined' ? null : navigator.language))
   const text = step === 'error' ? t('local.boot.failed') : step === 'catalogue' ? t('local.boot.catalogue') : t('local.boot.opening')
   // the first start can take a while: the boot screen stays and says what is happening
   useEffect(() => {

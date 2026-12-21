@@ -85,3 +85,30 @@ test('320 px in German and French: the longer words still fit', async ({ page })
     }
   }
 })
+
+// html/body clip sideways overflow, so scrollWidth never shows it; an iPhone does scroll it.
+// So each element's edges are measured, at the largest text size where it pinches most.
+test('largest text: nothing pokes past the screen edge', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.addInitScript(() => localStorage.setItem('on-display', JSON.stringify({ text: 'largest', motion: 'system' })))
+  const r = await page.request.post('/api/v1/auth/register', { data: { email: `edge-${Date.now()}@example.test`, password: 'correct horse battery staple', displayName: 'Edge' } })
+  expect(r.status()).toBe(201)
+  await page.request.patch('/api/v1/me', { data: { settings: { onboarded: true } } })
+  for (const path of ['/', `/?date=${daysAgo(1)}`, '/calendar?view=month', '/stats', '/supplements', '/foods', '/settings']) {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+    const out = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth
+      const scrolls = (el: Element) => {
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return true
+        return false
+      }
+      return Array.from(document.body.querySelectorAll('*'))
+        .filter((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && (b.right > vw + 0.5 || b.left < -0.5) && !scrolls(el) })
+        .map((el) => `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className)}`)
+        .slice(0, 5)
+    })
+    expect.soft(out, path).toEqual([])
+  }
+})

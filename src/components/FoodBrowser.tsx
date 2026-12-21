@@ -87,7 +87,7 @@ export function FoodBrowser({ mode, date, meal }: { mode: 'log' | 'browse'; date
 
   return (
     <>
-      <div className="fb-search">
+      <div className="fb-search" data-tour="add-search">
         <span className="fb-search-i"><Icon name="magnifier" /></span>
         <input
           className="field"
@@ -108,7 +108,7 @@ export function FoodBrowser({ mode, date, meal }: { mode: 'log' | 'browse'; date
       </div>
 
       {!searching && (
-        <div className="fb-actions">
+        <div className="fb-actions" data-tour="add-actions">
           <Link href={`/scan${qs}`} className="fb-action"><span className="qa-i" style={{ '--tint': 'var(--orange)' } as React.CSSProperties}><Icon name="barcode" /></span>{t('dash.quick.scan')}</Link>
           {mode === 'log' ? (
             <>
@@ -153,7 +153,7 @@ export function FoodBrowser({ mode, date, meal }: { mode: 'log' | 'browse'; date
         <SearchResults q={dq} category={category} byProtein={byProtein} onPick={(f) => pick(f, 'search')} pickedIds={pickedIds} />
       ) : (
         <>
-          <div className="seg-range">
+          <div className="seg-range" data-tour="add-tabs">
             <Segmented value={view} onChange={setView} options={views.map((v) => ({ value: v.value, label: <span className="text-[0.8125rem]">{v.label}</span> }))} />
           </div>
           {view === 'categories' && <Categories onPick={setCategory} />}
@@ -386,9 +386,10 @@ function FoodList({ path, empty, icon, onPick, onQuick, action, favIds, pickedId
   // swipe: toward the end logs it again (recent foods), toward the start (un)marks a favourite
   return (
     <section className="sect-b">
-      {r.data.items.map((f) => (
+      {r.data.items.map((f, idx) => (
         <SwipeRow
           key={f.id}
+          peek={idx === 0 && onQuick ? 'food' : undefined}
           onCopy={onQuick && f.last ? () => onQuick(f) : undefined}
           copyIcon="plus"
           copyLabel={t('add.logShort')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adjustForDay, balanceWeek, isTrainingDay, trainingPerWeek, weekBalance, type DayTargetsConf } from '@/lib/dayTargets'
+import { adjustForDay, balanceWeek, isTrainingDay, MAX_DAY_SWAPS, setDaySwap, swappedDay, trainingPerWeek, weekBalance, type DayTargetsConf } from '@/lib/dayTargets'
 
 const conf: DayTargetsConf = { enabled: true, source: 'weekdays', weekdays: [1, 3, 5], extraKcal: 200 }
 const base = { energy: 2500, protein: 170, carbohydrate: 280, fat: 80 }
@@ -26,7 +26,15 @@ describe('training-day targets', () => {
     expect(isTrainingDay(c, '2026-10-20', og)).toBe(true)
     expect(isTrainingDay(c, '2026-10-21', og)).toBe(false)
     expect(isTrainingDay(c, '2026-10-15', og)).toBe(false)
-    expect(trainingPerWeek(c, { plan: { a: 'Legs', b: 'rest', c: 'Push', d: 'rest', e: 'Pull', f: 'rest', g: 'rest' } })).toBe(3)
+    const two = (days: string[]) => Object.fromEntries([...days, ...days].map((p, i) => [`d${i}`, p]))
+    expect(trainingPerWeek(c, { plan: two(['Legs', 'rest', 'Push', 'rest', 'Pull', 'rest', 'rest']) })).toBe(3)
+  })
+  it('counts the free days openGym leaves out of its plan as rest (#90)', () => {
+    const c = { ...conf, source: 'opengym' as const }
+    // 14 days ahead, 10 workouts listed, the 4 free days missing
+    const plan = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`2026-12-${String(10 + i).padStart(2, '0')}`, 'Full body']))
+    expect(trainingPerWeek(c, { plan })).toBe(5)
+    expect(trainingPerWeek(c, { plan: {} }, 4)).toBe(4) // no plan (a rotation): the setup's number
   })
 })
 
@@ -55,5 +63,32 @@ describe('training-day targets: limits', () => {
     expect(weekBalance(balanceWeek([-200, 0, 0, 0, 0, 0, 0]))).toBe(0)
     expect(weekBalance(balanceWeek([100, 100, 100, 100, 100, 100, 100]))).toBe(0)
     expect(balanceWeek([0, -50, 0, 50, 0, 0, 0])).toEqual([0, -50, 0, 50, 0, 0, 0])
+  })
+  it('a swapped day wins over the schedule, but only where there is a schedule (#91)', () => {
+    expect(swappedDay(false, 'train')).toBe(true)
+    expect(swappedDay(true, 'rest')).toBe(false)
+    expect(swappedDay(true, undefined)).toBe(true)
+    expect(swappedDay(null, 'train')).toBe(null) // off, or "My own week"
+  })
+  it('stores only real swaps: same as the schedule or null clears the day, and old ones go first', () => {
+    let s = setDaySwap(undefined, '2026-12-14', 'rest', true)
+    expect(s).toEqual({ '2026-12-14': 'rest' })
+    s = setDaySwap(s, '2026-12-15', 'train', false)
+    expect(s).toEqual({ '2026-12-14': 'rest', '2026-12-15': 'train' })
+    expect(setDaySwap(s, '2026-12-14', 'train', true)).toEqual({ '2026-12-15': 'train' })
+    expect(setDaySwap(s, '2026-12-15', null, false)).toEqual({ '2026-12-14': 'rest' })
+    const many = Object.fromEntries(Array.from({ length: MAX_DAY_SWAPS }, (_, i) => [new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10), 'train' as const]))
+    const kept = setDaySwap(many, '2026-12-14', 'rest', true)
+    expect(Object.keys(kept)).toHaveLength(MAX_DAY_SWAPS)
+    expect(kept['2025-01-01']).toBeUndefined()
+    expect(kept['2026-12-14']).toBe('rest')
+  })
+  it('a swap moves one day only: a moved session keeps the week, an extra one adds its bonus', () => {
+    const train = adjustForDay(base, conf, true, 3).targets!.energy!
+    const rest = adjustForDay(base, conf, false, 3).targets!.energy!
+    // Monday swapped to rest, Tuesday to training: still 3 and 4
+    expect(3 * train + 4 * rest).toBe(7 * 2500)
+    // an extra session on Sunday: 4 training days, the rest-day minus unchanged
+    expect(4 * train + 3 * rest - 7 * 2500).toBe(200 + 150)
   })
 })

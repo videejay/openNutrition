@@ -68,6 +68,7 @@ export const ROUTES: [string, () => Promise<unknown>][] = [
   ["/api/v1/me/servings", () => import("../src/app/api/v1/me/servings/route")],
   ["/api/v1/me/sessions", () => import("../src/app/api/v1/me/sessions/route")],
   ["/api/v1/me/targets", () => import("../src/app/api/v1/me/targets/route")],
+  ["/api/v1/me/targets/swap", () => import("../src/app/api/v1/me/targets/swap/route")],
   ["/api/v1/me/tokens/[id]", () => import("../src/app/api/v1/me/tokens/[id]/route")],
   ["/api/v1/me/tokens", () => import("../src/app/api/v1/me/tokens/route")],
   ["/api/v1/measurements/[id]", () => import("../src/app/api/v1/measurements/[id]/route")],

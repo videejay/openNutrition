@@ -16,7 +16,11 @@ const labelSchema = z.object({
   isLabel: z.boolean(),
   productName: z.string().max(200).nullable().optional(),
   brand: z.string().max(120).nullable().optional(),
-  per: z.enum(['100g', '100ml', 'serving']),
+  // small local models write "100 g", "per 100ml" or "per serving": read what they mean
+  per: z.preprocess((v) => {
+    const t = typeof v === 'string' ? v.toLowerCase().replace(/\s+/g, '').replace(/^per/, '') : v
+    return t === '100g' || t === '100ml' ? t : typeof t === 'string' && /serving|portion/.test(t) ? 'serving' : t
+  }, z.enum(['100g', '100ml', 'serving'])),
   servingSize: num.optional(),
   energyKcal: num,
   energyKj: num.optional(),
@@ -57,7 +61,7 @@ export const labelJsonSchema = {
 
 const PROMPT = `You read the nutrition facts table on a food package photo. Answer with JSON only, matching the schema.
 - Copy the numbers exactly as printed. Never estimate, never compute. A value that is not printed is null.
-- Prefer the "per 100 g" or "per 100 ml" column. Only if there is none, use the per-serving column, set per to "serving" and servingSize to the serving weight in g or ml.
+- Prefer the "per 100 g" or "per 100 ml" column. Only if there is none, use the per-serving column, set per to "serving" and servingSize to the serving weight in g or ml. On US labels that weight is in brackets after the household measure: "Serving size 2/3 cup (55g)" means servingSize 55. If no weight is printed, servingSize is null.
 - energyKcal in kcal, energyKj in kJ; grams for fat, saturatedFat, carbohydrate, sugars, fibre, protein, salt; milligrams for sodium.
 - productName and brand only if printed on the photo, else null.
 - If the photo does not show a nutrition table, set isLabel to false and the numbers to null.`
@@ -66,10 +70,15 @@ export interface LabelReading {
   name: string | null
   brand: string | null
   basisUnit: 'g' | 'ml'
-  /** per 100 g or ml, canonical units, only what the label says */
+  /** per 100 g or ml, canonical units, only what the label says; per serving when perServing */
   nutrients: Record<string, number>
   servingSize: number | null
   convertedFromServing: boolean
+  /**
+   * per serving, and the label prints no weight for it (a US label in cups): the values stay per
+   * serving and the form asks for the weight, instead of "no nutrition table found" (Discord, Dec 10)
+   */
+  perServing?: boolean
 }
 
 /** The model's answer to our nutrient map per 100, or null when it is not a label. */
@@ -87,8 +96,8 @@ export function labelToNutrients(raw: unknown): LabelReading | null {
   const l = r.data
   if (!l.isLabel) return null
   const perServing = l.per === 'serving'
-  if (perServing && !l.servingSize) return null // per serving without a weight cannot be turned into per 100
-  const f = perServing ? 100 / l.servingSize! : 1
+  const noWeight = perServing && !l.servingSize
+  const f = perServing && !noWeight ? 100 / l.servingSize! : 1
   const n: Record<string, number> = {}
   const put = (code: string, v: number | null | undefined, mult = 1) => {
     if (v !== null && v !== undefined) n[code] = Math.round(v * f * mult * 100) / 100
@@ -103,7 +112,8 @@ export function labelToNutrients(raw: unknown): LabelReading | null {
   // salt is printed in Europe, sodium in the US: salt = sodium x 2.5
   if (l.sodium != null) put('sodium', l.sodium)
   else if (l.salt != null) put('sodium', l.salt, 400)
-  return { name: l.productName?.trim() || null, brand: l.brand?.trim() || null, basisUnit: l.per === '100ml' ? 'ml' : 'g', nutrients: n, servingSize: l.servingSize ?? null, convertedFromServing: perServing }
+  const base = { name: l.productName?.trim() || null, brand: l.brand?.trim() || null, basisUnit: (l.per === '100ml' ? 'ml' : 'g') as 'g' | 'ml', nutrients: n, servingSize: l.servingSize ?? null }
+  return noWeight ? { ...base, servingSize: null, convertedFromServing: false, perServing: true } : { ...base, convertedFromServing: perServing }
 }
 
 export async function readLabel(db: Db, user: User, file: Buffer): Promise<LabelReading> {

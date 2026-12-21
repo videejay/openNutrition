@@ -123,6 +123,33 @@ describe('stack, schedule and intake history', () => {
     expect((await call(delIntake, 'DELETE', '/x', { cookie: bob.cookie, params: { id: r.json.items[0].id } })).status).toBe(404)
     expect((await call(patchStack, 'PATCH', '/x', { cookie: bob.cookie, params: { id: stackId }, body: { active: false } })).status).toBe(404)
   })
+  it('repeating a past intake logs the same dose on a new day at the top of history', async () => {
+    const prevDate = '2026-10-08'
+    const newDate = '2026-10-09'
+    const first = await call(logIntake, 'POST', '/x', {
+      cookie: alice.cookie,
+      body: { supplementId: wheyId, servings: 1.5, date: prevDate, takenAt: '2026-10-08T18:20:00Z', countsTowardTotals: false },
+    })
+    expect(first.status).toBe(201)
+    const repeated = await call(logIntake, 'POST', '/x', {
+      cookie: alice.cookie,
+      body: {
+        supplementId: first.json.intake.supplementId,
+        servings: first.json.intake.servings,
+        date: newDate,
+        scheduledTime: null,
+        countsTowardTotals: first.json.intake.countsTowardTotals,
+      },
+    })
+    expect(repeated.status).toBe(201)
+    const hist = await call(intakes, 'GET', `/api/v1/intakes?from=${prevDate}&to=${newDate}`, { cookie: alice.cookie })
+    expect(hist.json.items).toHaveLength(2)
+    expect(hist.json.items[0].id).toBe(repeated.json.intake.id)
+    expect(hist.json.items[0].date).toBe(newDate)
+    expect(hist.json.items[0].servings).toBe(1.5)
+    expect(hist.json.items[0].countsTowardTotals).toBe(false)
+    expect(new Date(hist.json.items[0].takenAt).getTime()).toBeGreaterThan(new Date(first.json.intake.takenAt).getTime())
+  })
   it('feeds the supplements ring: doses taken against doses due, from the day it joined the stack', async () => {
     const today = new Date().toISOString().slice(0, 10)
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)

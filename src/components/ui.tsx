@@ -34,9 +34,9 @@ export function Header({ title, sub, right, back }: { title: string; sub?: React
   )
 }
 
-export function Section({ title, footer, children, className = '' }: { title?: ReactNode; footer?: ReactNode; children: ReactNode; className?: string }) {
+export function Section({ title, footer, children, className = '', tour }: { title?: ReactNode; footer?: ReactNode; children: ReactNode; className?: string; tour?: string }) {
   return (
-    <section className={'sect ' + className}>
+    <section className={'sect ' + className} data-tour={tour}>
       {title && <span className="sect-t">{title}</span>}
       <div className="sect-b">{children}</div>
       {footer && <div className="sect-f">{footer}</div>}

@@ -5,6 +5,7 @@ export async function register() {
     const v = process.env.LOGIN_REQUIRED
     if (v !== undefined && v !== '' && !['1', 'true', 'yes', 'on'].includes(v.toLowerCase()))
       console.warn('LOGIN_REQUIRED=false: this server runs WITHOUT sign-in. Anyone who can reach it reads and changes the data. Keep it on your own network or VPN.')
+    stopCleanly()
   }
   if (process.env.NEXT_RUNTIME !== 'nodejs' || process.env.NODE_ENV === 'test' || process.env.REMINDERS === 'off') return
   const g = globalThis as unknown as { __onReminders?: boolean }
@@ -55,4 +56,26 @@ export async function register() {
   setTimeout(run, 30_000)
   setInterval(run, 5 * 60_000)
   setInterval(runSupp, 60_000)
+}
+
+// `docker stop` sends SIGTERM. Node as PID 1 ignores it without a handler, so Docker waited 10 s and
+// killed the server (exit 137), and outside Docker it ended with 143. Close the database (PGlite
+// writes its files out) and leave with 0; a stuck close does not hold the shutdown up for long.
+function stopCleanly() {
+  const g = globalThis as unknown as { __onStop?: boolean }
+  if (g.__onStop) return
+  g.__onStop = true
+  let stopping = false
+  const stop = (sig: string) => {
+    if (stopping) return
+    stopping = true
+    console.log(`${sig}: closing the database and stopping`)
+    setTimeout(() => process.exit(0), 5_000).unref()
+    import('./db')
+      .then(({ closeDb }) => closeDb())
+      .catch((e) => console.error('closing the database:', (e as Error).message))
+      .finally(() => process.exit(0))
+  }
+  process.on('SIGTERM', () => stop('SIGTERM'))
+  process.on('SIGINT', () => stop('SIGINT'))
 }

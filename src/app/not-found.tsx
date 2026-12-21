@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { headers } from 'next/headers'
-import { translator } from '@/i18n'
+import { translator } from '@/i18n/all'
 import { pickLocale } from '@/i18n/locales'
 
 // The 404 page, in the device's language and the app's look.

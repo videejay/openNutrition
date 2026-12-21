@@ -69,8 +69,13 @@
   --r-sm: 8px; --r: 12px; --r-lg: 16px; --r-xl: 22px; --r-card: 14px;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
   --fast: 140ms; --med: 220ms;
-  --sab: env(safe-area-inset-bottom, 0px);
-  --sat: env(safe-area-inset-top, 0px);
+  /* Capacitor 8 (SystemBars) also writes the insets as --safe-area-inset-*; some Android WebViews draw
+     under the status bar but report env() as 0, so take whichever is larger */
+  --sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  /* the sticky search's status-bar fill and the z-index that must sit above it; the e2e reads both */
+  --search-fill-gap: 4px;
+  --z-above-search: 7;
   color-scheme: dark;
 }
 
@@ -274,7 +279,11 @@ body {
 @keyframes leaveright { to { transform: translateX(100%); } }
 .edge-back-shade { position: fixed; inset: 0; background: #000; opacity: .35; pointer-events: none; z-index: 0; }
 
-.hdr { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 8px 0 18px; }
+/* .fb-search's status-bar fill extends sat+4 above the search. Anything that can sit in that band
+   (the header, the page-level meal/date pills) needs a stacking context above its z-index 6, or the
+   fill cuts it. The .fs-where inside a sheet stays at its old stacking order so the sheet header
+   keeps covering it. */
+.hdr { position: relative; z-index: var(--z-above-search); display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 8px 0 18px; }
 .hdr > div { min-width: 0; }
 /* the way up, above the title: plain accent text, with a hit area of 44 px */
 .hdr .hdr-back { padding: 4px 0; margin-bottom: 6px; margin-inline-start: -4px; position: relative; }
@@ -481,6 +490,13 @@ textarea.field { min-height: 92px; resize: vertical; line-height: 1.42; }
 .ov-v { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 2px; margin-top: 2px; white-space: nowrap; }
 .ov-v b { font-size: clamp(1.0625rem, calc(5.2vw * var(--text-k, 1)), 1.3125rem); font-weight: 700; letter-spacing: -0.02em; }
 .ov-v span { font-size: 0.8125rem; color: var(--label-2); }
+/* compact overview: the goals as rows next to the rings (label left, value right) */
+.ov-side { margin-top: 10px; display: grid; gap: 4px; }
+.ov-side .ov-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.ov-side .ov-stat dt { flex: 1 1 auto; }
+.ov-side .ov-v { margin-top: 0; flex: none; }
+.ov-side .ov-v b { font-size: 1rem; }
+.ov-side .ov-v span { font-size: 0.75rem; }
 .wk-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: -6px -4px 12px; }
 .wk-d { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0 7px; border-radius: 12px; cursor: pointer; transition: background var(--fast); }
 .wk-d:active { background: var(--surface); }
@@ -685,7 +701,14 @@ button.hm-c { cursor: pointer; }
 .fs-macro-v small { font-size: 0.75rem; font-weight: 400; color: var(--label-2); }
 .fs-macro-l { font-size: 0.6875rem; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fs-where { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+/* Only the page-level row sits in the search fill band; the same class inside a sheet must keep the
+   sheet header above it. */
+.page-in > .fs-where { position: relative; z-index: var(--z-above-search); }
 .fs-where .pill-select { max-width: 60%; }
+/* /add: what is left of the day, one quiet line under the meal and date pills */
+.add-left { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: -4px 0 12px; }
+.add-left b { font-weight: 600; color: var(--label-2); }
+.add-left .over { color: var(--orange); }
 .fs-where .pill-date { min-height: 44px; display: inline-flex; align-items: center; border-radius: 10px; padding: 0 14px; }
 .sheet-foot { position: sticky; bottom: calc(-20px - var(--sab)); margin: 12px -18px calc(-20px - var(--sab)); padding: 10px 18px calc(12px + var(--sab)); background: linear-gradient(to top, var(--bg-el) 75%, transparent); z-index: 3; }
 :root[data-theme="light"] .sheet-foot { background: linear-gradient(to top, var(--bg) 75%, transparent); }
@@ -693,9 +716,9 @@ button.hm-c { cursor: pointer; }
 .sheet-foot .btn { gap: 6px; }
 
 /* ======================================================== food browser == */
-.fb-search { position: sticky; top: calc(var(--sat) + 4px); z-index: 6; margin: 0 -4px 12px; padding: 4px; background: var(--bg); }
+.fb-search { position: sticky; top: calc(var(--sat) + var(--search-fill-gap)); z-index: 6; margin: 0 -4px 12px; padding: 4px; background: var(--bg); }
 /* the strip above it, under the status bar, is filled too: the list no longer scrolls by behind the clock (TestFlight) */
-.fb-search::before { content: ""; position: absolute; z-index: -1; inset-inline: -12px; top: calc(-4px - var(--sat)); bottom: 0; background: var(--bg); pointer-events: none; }
+.fb-search::before { content: ""; position: absolute; z-index: -1; inset-inline: -12px; top: calc(-1 * var(--search-fill-gap) - var(--sat)); bottom: 0; background: var(--bg); pointer-events: none; }
 .fb-search .field { padding-inline-start: 42px; padding-inline-end: 42px; }
 .fb-search-i { position: absolute; inset-inline-start: 18px; top: 50%; transform: translateY(-50%); color: var(--label-2); font-size: 1.125rem; pointer-events: none; }
 .fb-clear { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: 50%; background: var(--surface-3); color: var(--label); display: flex; align-items: center; justify-content: center; font-size: 0.8125rem; cursor: pointer; }

@@ -183,8 +183,8 @@ test('8. setup survey fills targets, meals and the supplement stack', async ({ b
   await p.getByRole('button', { name: /Mostly sitting/ }).click()
   await p.getByRole('radio', { name: '4' }).click()
   await p.getByRole('button', { name: 'Continue' }).click()
-  // 1780 resting * 1.45 + 0.25 kg/week surplus = 2861 -> 2860 kcal; 1.8 g/kg protein = 145 g
-  await expect(p.getByText('2,860').first()).toBeVisible()
+  // 1780 resting * 1.36 (sitting + 4 training days) + 0.15 % of 80 kg a week (133 kcal a day) = 2553 -> 2550 kcal
+  await expect(p.getByText('2,550').first()).toBeVisible()
   await p.getByRole('button', { name: 'Continue' }).click()
   await p.getByRole('switch', { name: 'Pre-workout' }).click()
   await p.getByRole('button', { name: 'Continue' }).click()
@@ -192,13 +192,15 @@ test('8. setup survey fills targets, meals and the supplement stack', async ({ b
   await p.getByRole('button', { name: 'Finish setup' }).click()
   await expect(p.getByText("You're all set")).toBeVisible()
   await p.getByRole('button', { name: 'Start tracking' }).click()
-  await expect(p.locator('.ov-stat').nth(0)).toContainText('/2,860')
-  await expect(p.locator('.ov-stat').nth(1)).toContainText('/145')
+  await expect(p.locator('.ov-stat').nth(0)).toContainText('/2,550')
+  await expect(p.locator('.ov-stat').nth(1)).toContainText('/160')
   await expect(p.locator('section[aria-label="Pre-workout"]')).toBeVisible()
   await expect(p.getByText('Creatine').first()).toBeVisible()
-  // taking a supplement adds a fourth ring for the doses
-  await expect(p.locator('.ov-stat')).toHaveCount(4)
-  await expect(p.locator('.ov-stat').nth(3)).toContainText('0/1')
+  // taking a supplement adds a fourth ring for the doses; the compact card lists the four rings
+  // beside them and fat (no ring of its own) below
+  await expect(p.locator('.ov-side .ov-stat')).toHaveCount(4)
+  await expect(p.locator('.ov-side .ov-stat').nth(3)).toContainText('0/1')
+  await expect(p.locator('.ov-stats .ov-stat')).toHaveCount(1)
   await p.close()
 })
 

@@ -39,7 +39,8 @@ describe('weekly check-in', () => {
     expect(r.json.due).toBe(true)
     expect(r.json.estimate.tdee).toBeGreaterThan(r.json.estimate.prior)
     expect(r.json.estimate.basis.meanIntake).toBe(2000)
-    expect(r.json.pace.kgPerWeek).toBe(-0.5)
+    // the setup's "lose, normal" is 0.5 % of the trend weight a week
+    expect(r.json.pace.kgPerWeek).toBeCloseTo(-0.005 * r.json.trendKg, 2)
     // more food, but only halfway there, protein kept
     expect(r.json.proposal.energy).toBeGreaterThan(2000)
     expect(r.json.proposal.energy).toBeLessThan(r.json.proposal.raw)
@@ -87,7 +88,7 @@ describe('weekly check-in', () => {
     expect((await call(patchMe, 'PATCH', '/x', { cookie: alice.cookie, body: { settings: { checkIn: { pctPerWeek: -3 } } } })).status).toBe(400)
     await call(patchMe, 'PATCH', '/x', { cookie: alice.cookie, body: { settings: { checkIn: {}, macroPerKg: null } } })
     const back = await call(state, 'GET', `/x?date=${TODAY}`, { cookie: alice.cookie })
-    expect(back.json.pace).toEqual({ kgPerWeek: -0.5, reached: false })
+    expect(back.json.pace).toEqual({ kgPerWeek: Math.round(-0.5 * kg * 10) / 1000, reached: false })
     expect(back.json.proposal.protein).toBe(170)
   })
 

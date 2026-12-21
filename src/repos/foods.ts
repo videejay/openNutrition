@@ -30,14 +30,19 @@ export function foodsRepo(ctx: RepoCtx) {
      */
     async upsertMany(rows: NewFood[]): Promise<{ id: string; source: string; sourceId: string }[]> {
       const x = (c: (typeof f)[keyof typeof f]) => dialect.excluded(c as never)
+      // a record that comes back without energy never replaces one that has it, with everything that
+      // belongs to those numbers (#89: a bulk import wiped a milk's macros a barcode lookup had stored).
+      // basis_unit is the first of these columns in the table, so it evaluates the test (upsertFlag).
+      const lost = dialect.upsertFlag('on_lost_energy', sql`(${dialect.jsonHas(f.nutrients, 'energy')} and not ${dialect.jsonHas(x(f.nutrients), 'energy')})`)
+      const nutrition = (c: (typeof f)[keyof typeof f]) => sql`case when ${c === f.basisUnit ? lost.first : lost.again} then ${c} else ${x(c)} end`
       const set = {
         name: x(f.name),
         brand: x(f.brand),
         category: x(f.category),
         barcode: x(f.barcode),
-        basisUnit: x(f.basisUnit),
-        nutrients: x(f.nutrients),
-        nutrientFlags: x(f.nutrientFlags),
+        basisUnit: nutrition(f.basisUnit),
+        nutrients: nutrition(f.nutrients),
+        nutrientFlags: nutrition(f.nutrientFlags),
         density: x(f.density),
         servings: x(f.servings),
         defaultServingId: x(f.defaultServingId),
@@ -52,8 +57,8 @@ export function foodsRepo(ctx: RepoCtx) {
         attribution: x(f.attribution),
         sourceUrl: x(f.sourceUrl),
         language: x(f.language),
-        completeness: x(f.completeness),
-        qualityFlags: x(f.qualityFlags),
+        completeness: nutrition(f.completeness),
+        qualityFlags: nutrition(f.qualityFlags),
         // words added later (French/Italian/English names of Swiss foods) survive a re-import of the
         // same Swiss record; other sources always take the new text, a renamed record starts over
         searchText: sql`case when ${f.source} = 'swiss' and left(${f.searchText}, char_length(${x(f.searchText)}) + 1) = ${dialect.concat(x(f.searchText), ' ')} then ${f.searchText} else ${x(f.searchText)} end`,

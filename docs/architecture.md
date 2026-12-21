@@ -117,7 +117,7 @@ published limits; results are stored so they get stable ids.
 - Rate limits (in memory, per process): sign-in, registration, AI analysis, provider lookups, export.
 - Uploads: size checked before and after reading, decoded by sharp (real format check, pixel limit),
   re-encoded to JPEG without metadata, resized to 1280 px.
-- API tokens for integrations are scoped (`summary:read`), shown once, stored hashed, revocable.
+- API tokens for integrations are scoped (`summary:read`, `coach:read`; the person picks them in Settings), shown once, stored hashed, revocable.
 - No telemetry; Next.js telemetry is disabled in the image.
 
 Single-process assumptions: the rate limiter, barcode miss cache and in-flight de-duplication live in memory.

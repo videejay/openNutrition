@@ -15,9 +15,18 @@ describe('reading a nutrition label', () => {
     expect(r.nutrients.protein).toBe(20)
     expect(r.convertedFromServing).toBe(true)
   })
-  it('says no for a photo without a table or a per-serving label without a weight, and rejects garbage', () => {
+  it('keeps a per-serving label without a weight per serving, for the form to ask (Discord, US label)', () => {
+    const r = labelToNutrients({ ...base, per: 'serving', servingSize: null, energyKcal: 230 })!
+    expect(r).toMatchObject({ perServing: true, servingSize: null, convertedFromServing: false })
+    expect(r.nutrients.energy).toBe(230)
+  })
+  it('reads the ways small models write the basis', () => {
+    expect(labelToNutrients({ ...base, per: '100 g' })!.basisUnit).toBe('g')
+    expect(labelToNutrients({ ...base, per: 'per 100ml' })!.basisUnit).toBe('ml')
+    expect(labelToNutrients({ ...base, per: 'Per Serving', servingSize: 50 })!.convertedFromServing).toBe(true)
+  })
+  it('says no for a photo without a table, and rejects garbage', () => {
     expect(labelToNutrients({ ...base, isLabel: false })).toBeNull()
-    expect(labelToNutrients({ ...base, per: 'serving', servingSize: null })).toBeNull()
     expect(() => labelToNutrients('not json')).toThrow()
     expect(labelToNutrients('```json\n' + JSON.stringify({ ...base, per: '100ml' }) + '\n```')!.basisUnit).toBe('ml')
   })

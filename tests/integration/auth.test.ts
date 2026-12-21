@@ -132,6 +132,22 @@ describe('profile, targets, export and deletion', () => {
     expect(none.json.current).toBeNull()
   })
 
+  it('targets from a past date cover every day up to today, planned later ones stay (#94)', async () => {
+    const u = await signUp('backdate')
+    const put = (body: object) => call(putTargets, 'PUT', '/x', { cookie: u.cookie, body })
+    await put({ effectiveFrom: '2026-12-06', targets: { energy: 2900 } })
+    await put({ effectiveFrom: '2026-12-09', targets: { energy: 2900 } })
+    await put({ effectiveFrom: '2026-12-20', targets: { energy: 3000 } }) // planned ahead
+    // without replaceUntil (older clients, the check-in) nothing else changes
+    await put({ effectiveFrom: '2026-11-20', targets: { energy: 2700 } })
+    expect((await call(getTargets, 'GET', '/api/v1/me/targets?date=2026-12-07', { cookie: u.cookie })).json.current.energy).toBe(2900)
+    await put({ effectiveFrom: '2026-12-01', targets: { energy: 2500 }, replaceUntil: '2026-12-10' })
+    for (const d of ['2026-12-01', '2026-12-07', '2026-12-10', '2026-12-19'])
+      expect((await call(getTargets, 'GET', `/api/v1/me/targets?date=${d}`, { cookie: u.cookie })).json.current.energy, d).toBe(2500)
+    expect((await call(getTargets, 'GET', '/api/v1/me/targets?date=2026-12-21', { cookie: u.cookie })).json.current.energy).toBe(3000)
+    expect((await call(getTargets, 'GET', '/api/v1/me/targets?date=2026-11-25', { cookie: u.cookie })).json.current.energy).toBe(2700)
+  })
+
   it('changes the password and signs out other sessions', async () => {
     const u = await signUp('pw')
     const other = cookieFrom(await call(login, 'POST', '/x', { body: { email: u.email, password: 'correct horse battery' } }))

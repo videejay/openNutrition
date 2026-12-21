@@ -29,6 +29,11 @@ describe('search in settings', () => {
     expect(searchSettings('zzzz', t(en), all)).toEqual([])
     expect(searchSettings('  ', t(en), all)).toEqual([])
   })
+  it('finds the tutorials, and each one by its name', () => {
+    expect(searchSettings('tutorials', t(en), all)[0]).toMatchObject({ href: '/settings/tutorials', key: 'tour.tutorials' })
+    expect(searchSettings('recipe', t(en), all).some((h) => h.href === '/settings/tutorials')).toBe(true)
+    expect(searchSettings('anleitung', t(de), all)[0].href).toBe('/settings/tutorials')
+  })
   it('leaves out what this person cannot open', () => {
     expect(searchSettings('claude code', t(en), { local: false, admin: false })).toEqual([])
     expect(searchSettings('passkeys', t(en), { local: true, admin: true })).toEqual([])

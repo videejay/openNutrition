@@ -5,6 +5,7 @@
 // entered here yourself is never overwritten; imported rows follow openGym (changed values are
 // updated, weigh-ins removed there are removed here). openGym is never written to.
 
+import { PLAN_DAYS } from '@/lib/dayTargets'
 import { LIFTS, e1rm, type LiftBest } from '@/lib/training'
 import { z } from 'zod'
 import type { Db } from '@/db'
@@ -176,7 +177,7 @@ export function remoteWorkouts(data: Remote, today = new Date().toISOString().sl
 export function remotePlan(data: Remote, today = new Date().toISOString().slice(0, 10)): Record<string, string> {
   const names = new Map((data.state?.routines ?? []).filter((r) => typeof r?.id === 'string').map((r) => [r.id as string, typeof r.name === 'string' ? r.name.slice(0, 60) : 'Workout']))
   const plan: Record<string, string> = {}
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < PLAN_DAYS; i++) {
     const date = new Date(Date.parse(today + 'T12:00:00Z') + i * 86_400_000)
     const iso = date.toISOString().slice(0, 10)
     // openGym keeps one routine id per day in old states and a list of them since 1.3.6

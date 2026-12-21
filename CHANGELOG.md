@@ -3,6 +3,44 @@
 Newest first. Each release is a `## vX.Y.Z (YYYY-MM-DD)` section, and the release notes on GitHub are
 that section. Written for the people using the app: what changed for them, short.
 
+## v0.3.3 (2026-12-13)
+
+Mostly fixes from your reports, better starting targets after a long review from a lifter in Discord, and a few of your ideas. Thank you!
+
+**New**
+- A short app tour, offered once after the setup: 12 stops on the real screens, from the rings to Look & Today. Plus three tutorials (log your first meal, make a recipe, set up supplements), all again from Settings, Tutorials. Nothing is logged by the tour itself, and nothing leaves your phone.
+- Swipeable things show it once: the first diary entry, food or supplement row slides a little and springs back, and the overview nudges sideways. Not with reduced motion.
+- Plans changed? Tap the training or rest chip on Today to swap that one day; tap again and it follows the schedule. Works with fixed days and with openGym. (#91, idea and first version by @viswavishu, thanks!)
+- Add food shows what is left of the day (kcal, protein, carbs, fat) under the meal and date, so you no longer scroll back to the rings while logging. (Discord, thanks drakwen!)
+- Today's overview is yours: put up to 4 more tiles next to the rings (fibre, water, fat, sugars, sodium...), choose which nutrients open under More nutrients and in what order, and switch off the protein-meal dots (Settings, Look & Today, Today screen). Nothing changes until you do. (#100, thanks @Gitoffomalawn, and drakwen on Discord)
+- Today is shorter: your goals sit next to the rings instead of under them, so the meals come up a third sooner. Prefer the big numbers? Settings, Look & Today, Today screen, Compact overview off. The supplements on Today fold to one line ("2 of 4") with a tap on their title, and stay folded. (Discord, thanks drakwen!)
+- Duplicate a recipe, from the recipe or from the Recipes list. (#86, thanks @Borgna02)
+- Supplement history rows have a one-tap repeat. (#88, thanks @Alex-Keyes)
+- Personal tokens can read what you pick: daily totals, the coach view (foods, notes, measurements, check-ins), or both. The summary API now has fibre per day and the fibre target. (Discord, thanks shaee5528!)
+
+**Changed**
+- Starting targets: the pace is a share of your body weight now (losing 0.25, 0.5 or 0.75 % a week, gaining 0.1, 0.15 or 0.25 %), so it fits a 50 kg and a 120 kg person alike and slows down as your weight changes. The activity factors are lower (they put lean people well over what they burn), fat starts at 0.8 g per kg and protein at 2 g per kg when gaining. The weekly check-in still corrects all of it from what you really eat and weigh. (Discord, thanks drakwen!)
+- Stats opens with what steers a diet: your weight with its trend, then how much you eat on average. Logged days, streak and the heatmap moved down. If you sorted Stats yourself, your order stays. (Discord, thanks drakwen!)
+- The supplement picks in the setup have fish oil and vitamin B6, most useful first. (Discord, thanks drakwen!)
+- Protein meals on Today no longer claim that spreading protein builds more; the dots just show how it's spread. (Discord, thanks drakwen!)
+
+**Faster**
+- The app downloads about half the JavaScript on start: each language is its own small file now, fetched when you use it, instead of all nine at once. Biggest difference on older phones. (Discord, thanks drakwen for "feels slow"!)
+- Today asks the server for less: the same data is fetched once even when two cards want it, and the days before and after load once the day on screen is there.
+
+**Fixed**
+- Editing or deleting your own product from a direct link no longer leaves the app afterwards; it goes to Foods.
+- Self-hosted with Docker Compose: the `.env.example` said `AUTO_MIGRATE=false`, which overrides the image, so servers set up from it never migrated on start and 0.3.2 broke the diary ("column saved_meal_id does not exist"). It now says `true`, and a server whose database is behind says so in its log with the fix. **Already set up? Change `AUTO_MIGRATE=false` to `true` in your `.env` (or run `docker compose --profile tools run --rm tools npm run db:migrate`) and restart.** (Discord, thanks andi242, seals187 and zkssyth!)
+- Targets you set from a past date now cover every day up to today, also the days that had later targets. The editor says how many it replaces. (#94, thanks @OrlandoHVProg)
+- Training-day targets that follow openGym switched off, because openGym leaves free days out of its plan and every listed day looked like training. Free days count as rest now. (#90, found and explained by @viswavishu, thanks!)
+- Open Food Facts import: a product with one value per 100 g and the rest per serving keeps its energy and macros, a re-import without energy no longer wipes the numbers a product had, and a stray NUL character in the dump no longer stops the import. (#89, #83, thanks @OrlandoHVProg)
+- A nutrition label photo with values per serving and no weight for the serving (US labels in cups) fills the form and asks for the serving size, instead of "No nutrition table found". (Discord, thanks redoctober31983!)
+- iPhone: if the app ever ends up zoomed in, it goes back as soon as the keyboard closes or you return to the app. Today's header keeps its buttons on screen at the largest text size. (TestFlight)
+- Android: the Settings title and the meal and date pills on the add page are no longer cut by the status bar fill. (#79 and #106, thanks @KuanKan410 and @bridenspence-wq)
+- Android: on phones whose WebView reports no status bar, Today's title no longer sits under the clock. (Discord, thanks drakwen!)
+- Your own server: `docker stop` stops it at once and cleanly (the database is closed first) with exit code 0, instead of waiting 10 seconds and killing it. (Discord, thanks giannello!)
+- Chinese search finds names with rare Han characters too. (#78, thanks @KuanKan410)
+
 ## v0.3.2 (2026-12-08)
 
 Your ideas from Discord, GitHub, TestFlight and email, a handful of iPhone fixes, and Chinese, both Simplified and Traditional. Thank you!

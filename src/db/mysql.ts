@@ -87,6 +87,9 @@ export async function createMysqlDb(url: string, opts: { migrate?: boolean }) {
       const { loadChangelog } = await import('./migrate/clients')
       const { runChangelog } = await import('./migrate/runner')
       await runChangelog(mysqlMigrationClient(pool), await loadChangelog('mariadb'))
+    } else {
+      const { warnIfBehind } = await import('./migrate/warn')
+      await warnIfBehind(mysqlMigrationClient(pool))
     }
   } catch (e) {
     await new Promise((r) => pool.end(r))

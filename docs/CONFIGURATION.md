@@ -19,7 +19,7 @@ Everything is in [`.env.example`](.env.example) with a comment per line. The one
 | `LOGIN_REQUIRED` | `true` | `false` = no sign-in, one local user. Only behind your own network or VPN, see [Who gets in](SELF_HOSTING.md#who-gets-in) |
 | `REGISTER_LIMIT_PER_HOUR` | `5` | Sign-ups per IP and hour |
 | `TRUST_PROXY` | `false` | Behind a proxy or Cloudflare: read the client IP for rate limits |
-| `AUTO_MIGRATE` | `false` (`true` in the image) | Apply migrations on start |
+| `AUTO_MIGRATE` | `false` (`true` in the image and in `.env.example`) | Apply migrations on start. With `false`, run `npm run db:migrate` on every upgrade; the server logs a warning when the database is behind |
 | `OFF_ENABLED`, `OFF_USER_AGENT` | `true`, placeholder | Open Food Facts lookups; put a real contact in the user agent |
 | `USDA_ENABLED`, `USDA_API_KEY` | `false` | Live USDA search (bulk import needs no key) |
 | `DSLD_ENABLED` | `true` | NIH supplement label search |

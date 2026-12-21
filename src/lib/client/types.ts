@@ -24,6 +24,8 @@ export interface User {
     seenNews?: string
     accent?: string
     today?: { order: string[]; hidden: string[] } | null
+    /** lib/overviewLayout.ts */
+    overview?: { tiles: string[]; more?: string[]; compact?: false } | null
     stats?: { order: string[]; hidden: string[] } | null
     offCountry?: string | null
     mealPlan?: { id: string; mealId: string; slot: string; days: number[] }[]
@@ -39,6 +41,7 @@ export interface User {
     fasting?: { enabled: boolean; goalHours: number; startedAt: string | null; past: { start: string; end: string }[] }
     insulin?: { enabled: boolean; defaultKind?: 'bolus' | 'basal' | 'mixed' | 'correction'; defaultInsulin?: string }
     dayTargets?: { enabled: boolean; source: 'weekdays' | 'opengym' | 'custom'; weekdays: number[]; extraKcal: number; perDay?: number[] }
+    daySwaps?: Record<string, 'train' | 'rest'>
     checkIn?: { kgPerWeek?: number; pctPerWeek?: number; paused?: boolean; taper?: boolean }
     dayStartHour?: number
     macroPerKg?: { protein?: number; fat?: number } | null

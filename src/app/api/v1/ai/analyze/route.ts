@@ -1,6 +1,6 @@
 import { analyzeMealPhoto } from '@/modules/ai/service'
 import { sendTo } from '@/modules/push/service'
-import { translator } from '@/i18n'
+import { translator } from '@/i18n/all'
 import { withUser } from '@/server/api'
 import { config } from '@/server/config'
 import { HttpError, json, limit, route } from '@/server/http'

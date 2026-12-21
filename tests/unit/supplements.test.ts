@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { repeatIntakePayload } from '@/lib/client/supplements'
 import { COMPOUNDS, elementalFraction, elementalFromCompound } from '@/modules/supplements/compounds'
 import { normalizeIngredient, supplementContribution, toCanonical } from '@/modules/supplements/normalize'
 
@@ -68,5 +69,64 @@ describe('supplement nutrient contribution', () => {
   it('marks calculated contributions', () => {
     const r = supplementContribution({ ingredients: [ing({ amountBasis: 'compound', nutrientCode: 'magnesium', elementalAmount: 80, elementalSource: 'calculated' })] }, 1)
     expect(r.flags.magnesium).toBe('calculated')
+  })
+})
+
+describe('repeatIntakePayload', () => {
+  const now = '2026-12-09T23:00:00.000Z'
+  it('reuses supplement, servings and countsTowardTotals on the target date with takenAt', () => {
+    expect(repeatIntakePayload({ supplementId: 'supp-1', servings: 1.5, countsTowardTotals: true }, '2026-12-09', [], now)).toEqual({
+      supplementId: 'supp-1',
+      servings: 1.5,
+      date: '2026-12-09',
+      takenAt: now,
+      scheduledTime: null,
+      countsTowardTotals: true,
+    })
+    expect(repeatIntakePayload({ supplementId: 'supp-1', servings: 2, countsTowardTotals: false }, '2026-12-09', [], now)).toEqual({
+      supplementId: 'supp-1',
+      servings: 2,
+      date: '2026-12-09',
+      takenAt: now,
+      scheduledTime: null,
+      countsTowardTotals: false,
+    })
+  })
+
+  it('fulfils the next untaken scheduled dose when the supplement is in the stack', () => {
+    const stack = [
+      {
+        supplementId: 'supp-1',
+        today: {
+          intakeCount: 1,
+          doses: [
+            { time: '08:00', servings: 1, taken: true },
+            { time: '20:00', servings: 1, taken: false },
+          ],
+        },
+      },
+    ]
+    expect(repeatIntakePayload({ supplementId: 'supp-1', servings: 1, countsTowardTotals: true }, '2026-12-09', stack)).toMatchObject({
+      scheduledTime: '20:00',
+    })
+  })
+
+  it('logs an unscheduled intake when all scheduled doses are already taken', () => {
+    const stack = [
+      {
+        supplementId: 'supp-1',
+        today: {
+          intakeCount: 1,
+          doses: [{ time: '08:00', servings: 1, taken: true }],
+        },
+      },
+    ]
+    expect(repeatIntakePayload({ supplementId: 'supp-1', servings: 1, countsTowardTotals: true }, '2026-12-09', stack)).toMatchObject({
+      scheduledTime: null,
+    })
+  })
+
+  it('returns null when the original supplement has been deleted', () => {
+    expect(repeatIntakePayload({ supplementId: null, servings: 1, countsTowardTotals: true }, '2026-12-09')).toBeNull()
   })
 })

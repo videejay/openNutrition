@@ -21,4 +21,6 @@ case "${UPLOAD_DIR:-}" in
   ""|/*) ;;
   *) UPLOAD_DIR="$root/$UPLOAD_DIR"; export UPLOAD_DIR ;;
 esac
+# our SIGTERM handler (src/instrumentation.ts) closes the database and exits 0, not Next's 143
+export NEXT_MANUAL_SIG_HANDLE=true
 exec node "$out/server.js"

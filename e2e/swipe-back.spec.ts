@@ -23,15 +23,21 @@ async function statsThenNutrients(page: Page) {
   const link = page.locator('.app-stack a[href="/nutrients"]')
   await expect(link).toBeVisible()
   await page.waitForLoadState('networkidle')
-  // the charts may still be growing the page: scroll until it stays
+  // scrolled down to the link (where it sits depends on the card order); the charts may still be
+  // growing the page, so until the position stays the same twice
+  let y = -1
   await expect
-    .poll(async () => page.evaluate(async () => {
-      window.scrollTo(0, 200)
-      await new Promise((r) => setTimeout(r, 120))
-      return window.scrollY
-    }))
-    .toBe(200)
-  const y = 200
+    .poll(async () => {
+      const now = await page.evaluate(async () => {
+        document.querySelector('.app-stack a[href="/nutrients"]')!.scrollIntoView({ block: 'center' })
+        await new Promise((r) => setTimeout(r, 150))
+        return Math.round(window.scrollY)
+      })
+      const same = now === y && now > 0
+      y = now
+      return same
+    })
+    .toBe(true)
   await link.click()
   await expect(page).toHaveURL(/\/nutrients$/)
   await expect(page.locator('.app-stack h1')).toHaveText('Vitamins and minerals')

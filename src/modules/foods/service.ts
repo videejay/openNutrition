@@ -30,7 +30,19 @@ export function fillKnownZeros(f: NormalizedFood): Pick<NormalizedFood, 'nutrien
   return { nutrients: { ...n, carbohydrate: 0 }, nutrientFlags: { ...f.nutrientFlags, carbohydrate: 'derived' } }
 }
 
-function toRow(raw: NormalizedFood, importRunId: number | null) {
+/**
+ * PostgreSQL takes no NUL character, in text or in jsonb: two products in the Open Food Facts dump
+ * carry one in a text field, and the whole import stopped there (#83). They mean nothing, so they go.
+ */
+export function stripNul<T>(v: T): T {
+  if (typeof v === 'string') return (v.includes('\u0000') ? v.replaceAll('\u0000', '') : v) as T
+  if (Array.isArray(v)) return v.map(stripNul) as T
+  if (v && typeof v === 'object' && !(v instanceof Date)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [stripNul(k), stripNul(x)])) as T
+  return v
+}
+
+function toRow(input: NormalizedFood, importRunId: number | null) {
+  const raw = stripNul(input)
   const f = { ...raw, ...fillKnownZeros(raw) }
   return {
     source: f.source,

@@ -6,7 +6,7 @@ import type { Db } from '@/db'
 import type { MacroTargets } from '@/db/schema'
 import { repos } from '@/db/store'
 import { consecutiveDays, estimateExpenditure, KCAL_PER_KG, proposeTargets } from '@/lib/expenditure'
-import { PACE_KG_PER_WEEK, suggestTargets } from '@/lib/targets'
+import { paceKgPerWeek, suggestTargets } from '@/lib/targets'
 import { liftTrends, sessionKcal, strengthVerdict } from '@/lib/training'
 import { HttpError } from '@/server/http'
 import { training as openGymTraining } from '../integration/opengym'
@@ -40,7 +40,8 @@ export function wantedPace(user: User, trendKg: number | null): { kgPerWeek: num
   let kg = pct !== undefined && bodyKg ? Math.round(pct * bodyKg) / 100 : s.checkIn?.kgPerWeek
   if (kg === undefined) {
     const p = s.profile
-    kg = !p || p.goal === 'maintain' ? 0 : p.goal === 'recomp' ? -0.1 : (p.goal === 'lose' ? -1 : 1) * PACE_KG_PER_WEEK[p.goal][p.pace ?? 'normal']
+    // the setup's pace is a share of body weight too; without a weigh-in yet, of a 75 kg reference
+    kg = !p || p.goal === 'maintain' ? 0 : p.goal === 'recomp' ? -0.1 : paceKgPerWeek(p.goal, p.pace ?? 'normal', bodyKg ?? 75)
   }
   // past the goal weight the maths aims to hold it
   const goal = s.targetWeightKg

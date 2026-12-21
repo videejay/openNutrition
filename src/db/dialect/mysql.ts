@@ -166,6 +166,10 @@ export const mysqlDialect: Dialect = {
   upsert: async (db, table, values, o) => void (await my(db).insert(table).values(values).onDuplicateKeyUpdate({ set: o.set })),
   upsertReturning: upsertReturning as never,
   excluded: (col) => sql`values(${sql.identifier(col.name)})`,
+  upsertFlag: (name, cond) => {
+    if (!/^\w+$/.test(name)) throw new Error(`bad flag name ${name}`)
+    return { first: sql`(${sql.raw('@' + name)} := (${cond}))`, again: sql.raw('@' + name) }
+  },
   updateReturning: (async (db: Db, table: unknown, set: AnyRow, where: SQL | undefined) => {
     const s = shape(table)
     return my(db).transaction(async (tx) => {

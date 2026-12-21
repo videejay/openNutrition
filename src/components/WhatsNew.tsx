@@ -8,13 +8,13 @@ import { localISO, addDays } from '@/lib/client/format'
 import type { User } from '@/lib/client/types'
 import type { MessageKey } from '@/i18n'
 
-export const NEWS_ID = '2026-12-07'
+export const NEWS_ID = '2026-12-13'
 const ITEMS: { icon: string; tint?: string; key: MessageKey; href: string }[] = [
-  { icon: 'calendar', tint: 'var(--green)', key: 'news.mealPlan', href: '/settings/plan' },
-  { icon: 'chartLine', tint: 'var(--teal)', key: 'news.statsCustom', href: '/settings/stats' },
-  { icon: 'sparkles', tint: 'var(--purple)', key: 'news.pasteAi', href: '/add' },
+  { icon: 'book', tint: 'var(--blue)', key: 'news.tour', href: '/settings/tutorials' },
+  { icon: 'target', tint: 'var(--orange)', key: 'news.overview', href: '/settings/today' },
+  { icon: 'arrowsCycle', tint: 'var(--purple)', key: 'news.daySwap', href: '/' },
   // no tint: this tile wears the accent itself
-  { icon: 'copy', key: 'news.copyDay', href: '/' },
+  { icon: 'plusCircle', key: 'news.left', href: '/add' },
 ]
 
 export function WhatsNew() {

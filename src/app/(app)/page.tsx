@@ -37,8 +37,12 @@ import { syncDayToHealth } from '@/lib/client/appleHealth'
 import { syncHealthExtras } from '@/lib/client/healthSync'
 import { proteinFeedings, sessionKcal, usualStartMinutes } from '@/lib/training'
 import { todayHidden, todayVisible, type TodayCard } from '@/lib/todayLayout'
+import { moreNutrients, overviewColumns, overviewTiles, type OverviewTile, COMPACT_ROWS, isCompact } from '@/lib/overviewLayout'
+import { NUTRIENT_BY_CODE } from '@/lib/nutrients/registry'
 import { isLogged, newPlanId, plannedOn, weekdayOf, type MealPlanItem } from '@/lib/mealPlan'
 import { usePatchMe } from './settings/usePatchMe'
+import { markPeeked, peekDue, tourOpen, useTour } from '@/lib/client/tour'
+import { nudgeSideways } from '@/lib/client/peek'
 
 /** Undo a delete: the same food, amount, meal and day again (from the entry's own snapshot). */
 async function logAgain(e: Entry) {
@@ -66,7 +70,7 @@ export default function TodayPage() {
   const asked = params.get('date') ?? today
   const date = asked > addDays(today, PLAN_DAYS) ? today : asked
   const day = useApi<Day>(`/api/v1/diary/${date}`)
-  const targets = useApi<{ current: Targets | null; day?: { training: boolean | null; delta: number } }>(`/api/v1/me/targets?date=${date}`)
+  const targets = useApi<{ current: Targets | null; day?: DayKind }>(`/api/v1/me/targets?date=${date}`)
   const stack = useApi<{ items: StackItem[] }>(`/api/v1/stack?date=${date}`)
   // the latest weigh-in up to this day: protein per meal (0.4 g/kg) and a session's rough cost
   const weights = useApi<{ items: { date: string; weightKg: number }[] }>(`/api/v1/body-weights?from=${addDays(date, -90)}&to=${date}`)
@@ -83,8 +87,9 @@ export default function TodayPage() {
       (e: Error) => toast(e.message, true),
     )
   }, [shortcutMl, t, fmt])
-  // neighbours preloaded, so a swipe lands on a filled card
-  const prev = useApi<Day>(`/api/v1/diary/${addDays(date, -1)}`)
+  // neighbours preloaded, so a swipe lands on a filled card; asked for once the day itself is
+  // there, so they never hold up the card on screen
+  const prev = useApi<Day>(day.data ? `/api/v1/diary/${addDays(date, -1)}` : null)
   const prevMeals = prev.data?.meals.reduce((a, m) => a + m.entries.length, 0) ?? 0
   // the iPhone app with Apple Health switched on: the day shown (and the one before, often edited
   // the morning after) go there whenever they change; does nothing anywhere else
@@ -100,11 +105,24 @@ export default function TodayPage() {
     void syncHealthExtras({ insulinLog })
   }, [insulinLog])
   const lastDay = addDays(today, PLAN_DAYS)
-  useApi<Day>(date < lastDay ? `/api/v1/diary/${addDays(date, 1)}` : null)
+  useApi<Day>(day.data && date < lastDay ? `/api/v1/diary/${addDays(date, 1)}` : null)
   const card = useRef<HTMLDivElement>(null)
   const allDoses = (stack.data?.items ?? []).flatMap((i) => i.today.doses)
   const doses = stack.data ? { due: allDoses.length, taken: allDoses.filter((d) => d.taken).length } : undefined
   useSwipeNav(card, { onPrev: () => setDate(addDays(date, -1)), onNext: () => setDate(addDays(date, 1)), canNext: date < lastDay })
+  // the first time the overview is on screen it slides a little and back: it can be swiped (the
+  // tip above it says so at the same moment). Once per device, never during the tour or its question.
+  const tourUp = useTour() !== null
+  const hasDay = !!day.data
+  useEffect(() => {
+    if (!hasDay || tourUp || !peekDue('day')) return
+    const id = setTimeout(() => {
+      if (!tourOpen() && peekDue('day') && nudgeSideways(card.current)) markPeeked('day')
+    }, 900)
+    return () => clearTimeout(id)
+  }, [hasDay, tourUp])
+  // the one entry whose row peeks once to show it can be swiped
+  const firstEntry = day.data?.meals.flatMap((m) => m.entries).find((e) => !e.pending)?.id
   const [scope, setScope] = useState<'combined' | 'food'>('combined')
   const [editing, setEditing] = useState<Entry | null>(null)
   const [mealMenu, setMealMenu] = useState<string | null>(null)
@@ -215,6 +233,7 @@ export default function TodayPage() {
   // Today's cards by id, drawn in the person's own order (Settings, Look & Today; lib/todayLayout.ts).
   // The default order is the one this screen always had. Getting started and What's new are not
   // cards of their own: they stay right under the overview.
+  const hiddenToday = todayHidden(user.settings.today)
   const blocks: Record<TodayCard, React.ReactNode> = {
     week: (
       <>
@@ -228,7 +247,7 @@ export default function TodayPage() {
         {day.error && <ErrorBox error={day.error} onRetry={day.reload} t={t} stale={!!day.data} />}
 
         {/* overview: swipe sideways for the day before or after */}
-        <section className="card overview" ref={card} aria-labelledby="ov-h" aria-roledescription={t('dash.swipeHint')}>
+        <section className="card overview" ref={card} data-tour="overview" aria-labelledby="ov-h" aria-roledescription={t('dash.swipeHint')}>
           <h2 id="ov-h" className="flex justify-between items-center gap-2 min-h-[38px]">
             <span>{t('dash.overview')}</span>
             {hasSupplements && (
@@ -245,7 +264,7 @@ export default function TodayPage() {
             )}
           </h2>
           {!totals ? <Skeleton h={232} /> : <Overview totals={totals} targets={tg} doses={doses} water={day.data?.drinks.ml ?? 0} />}
-          {day.data && <ProteinMeals day={day.data} weightKg={lastKg} target={tg?.protein} date={date} />}
+          {day.data && !hiddenToday.has('pmeals') && <ProteinMeals day={day.data} weightKg={lastKg} target={tg?.protein} date={date} />}
           {!tg && totals && (
             <Link href="/settings/targets" className="btn tinted sm mt-3">
               <Icon name="target" /> {t('dash.setGoals')}
@@ -323,7 +342,7 @@ export default function TodayPage() {
                   {m.entries.length > 0 && m.subtotal.totals.protein !== undefined && ` · ${fmt.num(m.subtotal.totals.protein, 0)} g ${t('nutrient.protein')}`}
                 </div>
               </div>
-              <button className="iconbtn" onClick={() => setMealMenu(m.id)} aria-label={t('common.more')}>
+              <button className="iconbtn" onClick={() => setMealMenu(m.id)} aria-label={t('common.more')} data-tour="meal-more">
                 <Icon name="more" />
               </button>
               <Link href={`/add?date=${date}&meal=${m.id}`} className="iconbtn !bg-acc-soft !text-acc-ink" aria-label={t('dash.addTo', { meal: m.name })}>
@@ -357,7 +376,7 @@ export default function TodayPage() {
               )
             })()}
             {m.entries.map((e) => (
-              <SwipeRow key={e.id} onDelete={() => removeEntry(e)} onCopy={() => duplicateEntry(e)} deleteLabel={t('common.delete')} copyLabel={t('common.duplicate')}>
+              <SwipeRow key={e.id} peek={e.id === firstEntry ? 'entry' : undefined} onDelete={() => removeEntry(e)} onCopy={() => duplicateEntry(e)} deleteLabel={t('common.delete')} copyLabel={t('common.duplicate')}>
               <button className={'lrow tap' + (e.pending ? ' opacity-70' : '')} onClick={() => (e.pending ? toast(t('sync.pending')) : setEditing(e))}>
                 <span className="lrow-m">
                   <span className="lrow-t clamp2">{e.pending && <span className="pending-dot me-1" title={t('sync.pending')}><Icon name="clock2" label={t('sync.pending')} /></span>}{e.name}</span>
@@ -418,8 +437,6 @@ export default function TodayPage() {
     const ok = await copyText(text)
     toast(ok ? t('day.copied') : t('common.copyFailed'), !ok)
   }
-  const hiddenToday = todayHidden(user.settings.today)
-
   return (
     <>
       <header className="hdr">
@@ -427,7 +444,8 @@ export default function TodayPage() {
           <h1>{label}</h1>
           <div className="sub">{relative ? fmt.date(date, { weekday: 'long', day: 'numeric', month: 'long' }) : fmt.date(date, { day: 'numeric', month: 'long', year: 'numeric' })}</div>
         </div>
-        <div className="flex gap-2 items-center">
+        {/* never squeezed: at the largest text a long title ("Yesterday") pushed the gear off the screen */}
+        <div className="flex gap-2 items-center shrink-0">
           {date !== today && (
             <button className="btn tinted xs" onClick={() => setDate(today)}>
               {t('common.today')}
@@ -450,12 +468,7 @@ export default function TodayPage() {
         {planned && <Link href="/shopping" className="train-chip done"><Icon name="bag" /> {t('plan.shopping')}</Link>}
         {!hiddenToday.has('training') && <TrainingChip date={date} weightKg={lastKg} />}
         {date === today && <WeekPill today={today} />}
-        {targets.data?.day && targets.data.day.delta !== 0 && (
-          <span className={'train-chip' + ((targets.data.day.training ?? targets.data.day.delta > 0) ? ' done' : ' rest')}>
-            <Icon name={targets.data.day.training === null ? (targets.data.day.delta > 0 ? 'flame' : 'moon') : targets.data.day.training ? 'dumbbell' : 'moon'} />
-            {targets.data.day.training === null ? t(targets.data.day.delta > 0 ? 'dayT.pillHigh' : 'dayT.pillLow', { kcal: fmt.num(Math.abs(targets.data.day.delta)) }) : targets.data.day.training ? t('dayT.pillTrain', { kcal: fmt.num(targets.data.day.delta) }) : t('dayT.pillRest', { kcal: fmt.num(-targets.data.day.delta) })}
-          </span>
-        )}
+        {targets.data?.day && (targets.data.day.delta !== 0 || targets.data.day.swapped) && <DayKindChip date={date} day={targets.data.day} />}
       </div>
       <PlanDaySheet key={date} open={planOpen} onClose={() => setPlanOpen(false)} date={date} />
       {todayVisible(user.settings.today).map((id) => (
@@ -571,7 +584,18 @@ function RingsExplained({ open, onClose, day }: { open: boolean; onClose: () => 
 }
 
 /** Limits rather than goals: going well past them is worth a colour. */
-const CEILING = new Set<NutrientCode>(['energy', 'carbohydrate', 'fat', 'sugars', 'sodium'])
+const CEILING = new Set<NutrientCode>(['energy', 'carbohydrate', 'fat', 'saturated_fat', 'sugars', 'sodium'])
+
+/** the colour of an extra overview tile (Settings, Today screen): its own, apart from the ring swatches people pick */
+const TILE_COLOR: Record<OverviewTile, string> = {
+  fat: 'var(--fat)',
+  fibre: ringColor('jade'),
+  water: ringColor('sky'),
+  sugars: ringColor('rose'),
+  saturated_fat: ringColor('amber'),
+  sodium: ringColor('slate'),
+  supplements: ringColor('violet'),
+}
 
 /**
  * Show "≥" only when a real share of the entries does not state the nutrient: one food without
@@ -595,9 +619,9 @@ function Overview({ totals, targets, doses, water }: { totals: Totals; targets: 
     targets: { energy: targets?.energy, protein: targets?.protein, carbohydrate: targets?.carbohydrate, fat: targets?.fat, fibre: targets?.fibre, water: targets?.water, supplements: doses?.due || undefined },
   }
   const [explain, setExplain] = useState(false)
-  const stat = (c: RingMetric, color: string) => {
-    const v = day.values[c]
-    const g = day.targets[c]
+  const stat = (c: RingMetric | OverviewTile, color: string) => {
+    const v = c in day.values ? day.values[c as RingMetric] : val(c as NutrientCode)
+    const g = c in day.targets ? day.targets[c as RingMetric] : (targets as Partial<Record<string, number>> | null)?.[c]
     if (c === 'supplements')
       return (
         <div key={c} className="ov-stat" style={{ '--c': color } as React.CSSProperties}>
@@ -615,7 +639,7 @@ function Overview({ totals, targets, doses, water }: { totals: Totals; targets: 
     const partial = isPartial(totals, c as NutrientCode)
     const over = !!g && v !== undefined && v > g * 1.1 && CEILING.has(c as NutrientCode)
     const n = (x: number) => (c === 'energy' ? fmt.energyNum(x) : fmt.num(x, 0))
-    const unit = c === 'energy' ? fmt.energyUnit : 'g'
+    const unit = c === 'energy' ? fmt.energyUnit : (NUTRIENT_BY_CODE[c as NutrientCode]?.unit ?? 'g')
     return (
       <div key={c} className="ov-stat" style={{ '--c': color } as React.CSSProperties}>
         <dt><Icon name={nutrientIcon(c)} /><span>{c === 'carbohydrate' ? <abbr title={t('nutrient.carbohydrate')} className="no-underline">{t('nutrient.carbohydrateShort')}</abbr> : t(`nutrient.${c}` as MessageKey)}</span></dt>
@@ -626,11 +650,19 @@ function Overview({ totals, targets, doses, water }: { totals: Totals; targets: 
       </div>
     )
   }
-  const minor: NutrientCode[] = ['fibre', 'sugars', ...(user.settings.showMicronutrients as NutrientCode[])]
+  // the person's extra tiles after the ring goals, and their own "More nutrients" list (#100); nothing chosen = as always
+  const tiles = overviewTiles(user.settings.overview, conf.map((r) => r.metric))
+  const grid = [...conf.map((r) => ({ metric: r.metric as RingMetric | OverviewTile, color: ringColor(r.color) })), ...tiles.map((m) => ({ metric: m, color: TILE_COLOR[m] }))]
+  const minor = moreNutrients(user.settings.overview, user.settings.showMicronutrients)
+  // compact (drakwen): the goals sit next to the rings, fat with them, the rest in the grid below
+  const compact = isCompact(user.settings.overview)
+  const all = compact && !grid.some((x) => x.metric === 'fat') ? [...grid, { metric: 'fat' as const, color: 'var(--fat)' }] : grid
+  const side = compact ? all.slice(0, COMPACT_ROWS) : []
+  const below = compact ? all.slice(COMPACT_ROWS) : grid
   return (
     <>
-      <div className="flex items-center gap-6">
-        <button type="button" onClick={() => setExplain(true)} aria-label={t('rings.explainTitle')} className="flex-none press rounded-full">
+      <div className={compact ? 'flex items-center gap-4' : 'flex items-center gap-6'}>
+        <button type="button" onClick={() => setExplain(true)} aria-label={t('rings.explainTitle')} className="flex-none press rounded-full" data-tour="ov-rings">
           <ActivityRings
             size={128}
             rings={ringSpecs(conf, day)}
@@ -641,13 +673,16 @@ function Overview({ totals, targets, doses, water }: { totals: Totals; targets: 
           <div className="ov-big num">{remaining !== null ? fmt.energyNum(Math.abs(remaining)) : eaten !== undefined ? fmt.energyNum(eaten) : '?'}</div>
           <div className="small muted">{remaining !== null ? `${fmt.energyUnit} ${remaining >= 0 ? t('dash.remaining') : t('dash.over')}` : `${fmt.energyUnit} ${t('dash.consumed')}`}</div>
           {totals.flags.energy === 'estimated' && <div className="est small mt-1">{t('food.estimated')}</div>}
+          {side.length > 0 && <dl className="ov-side">{side.map((x) => stat(x.metric, x.color))}</dl>}
         </div>
       </div>
-      <dl className="ov-stats" style={{ gridTemplateColumns: `repeat(${conf.length === 4 ? 2 : conf.length}, 1fr)` }}>
-        {conf.map((r) => stat(r.metric, ringColor(r.color)))}
-      </dl>
+      {below.length > 0 && (
+        <dl className="ov-stats" style={{ gridTemplateColumns: `repeat(${overviewColumns(below.length)}, 1fr)` }}>
+          {below.map((x) => stat(x.metric, x.color))}
+        </dl>
+      )}
       {isPartial(totals, 'energy') && <p className="small miss mt-2">{t('dash.partial', { value: fmt.energyNum(eaten ?? 0), n: totals.missing.energy ?? 0 })}</p>}
-      {!conf.some((r) => r.metric === 'fat') && (
+      {!all.some((x) => x.metric === 'fat') && (
       <div className="mt-4">
         <div className="flex justify-between text-[0.9375rem] mb-1.5">
           <span>{t('nutrient.fat')}</span>
@@ -659,12 +694,13 @@ function Overview({ totals, targets, doses, water }: { totals: Totals; targets: 
         <Bar value={val('fat') ?? 0} max={targets?.fat ?? (val('fat') || 1)} color="var(--fat)" label={t('nutrient.fat')} />
       </div>
       )}
+      {minor.length > 0 && (
       <details className="mt-3" data-noswipe>
         <summary className="small muted cursor-pointer select-none">{t('dash.details')}</summary>
         <dl className="mt-2 text-[0.9375rem]">
           {minor.map((c) => {
             const v = val(c)
-            const g = c === 'fibre' || c === 'sugars' || c === 'sodium' ? targets?.[c] : undefined
+            const g = c === 'fibre' || c === 'sugars' || c === 'sodium' || c === 'protein' || c === 'carbohydrate' || c === 'fat' ? targets?.[c] : undefined
             return (
               <div key={c} className="flex justify-between py-1.5 hair">
                 <dt className="flex items-center gap-2"><Icon name={nutrientIcon(c)} className="dim" />{t(`nutrient.${c}` as MessageKey)}</dt>
@@ -684,6 +720,7 @@ function Overview({ totals, targets, doses, water }: { totals: Totals; targets: 
           })}
         </dl>
       </details>
+      )}
       <RingsExplained open={explain} onClose={() => setExplain(false)} day={day} />
     </>
   )
@@ -701,7 +738,7 @@ function WeekStrip({ date, today, onPick }: { date: string; today: string; onPic
   const later = addDays(date, 7) > lastDay ? lastDay : addDays(date, 7)
   useSwipeNav(strip, { onPrev: () => onPick(addDays(date, -7)), onNext: () => onPick(later), canNext: date < lastDay })
   return (
-    <div className="wk-strip" role="tablist" ref={strip}>
+    <div className="wk-strip" role="tablist" ref={strip} data-tour="week">
       {Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((d) => {
         const day = r.data?.days.find((x) => x.date === d)
         return (
@@ -729,10 +766,19 @@ function WeekStrip({ date, today, onPick }: { date: string; today: string; onPic
 
 function SupplementsToday({ items, date }: { items?: StackItem[]; date: string }) {
   const { t } = useApp()
+  // folded to one line on Today (drakwen: the Supplements tab has the full list); remembered on this device
+  const [folded, setFolded] = useState(() => typeof window !== 'undefined' && localStorage.getItem('on.suppFolded') === '1')
+  const fold = (v: boolean) => {
+    setFolded(v)
+    try {
+      localStorage.setItem('on.suppFolded', v ? '1' : '0')
+    } catch {}
+  }
   if (!items) return null
   const due = items.filter((i) => i.today.doses.length > 0)
   if (!due.length) return null
   const allTaken = due.every((i) => i.today.doses.every((d) => d.taken))
+  const doses = due.flatMap((i) => i.today.doses)
   // doses by time of day, so a morning stack can be taken in one tap
   const groups = [...due.flatMap((i) => i.today.doses.map((d) => ({ i, d }))).reduce((m, x) => m.set(x.d.time, [...(m.get(x.d.time) ?? []), x]), new Map<string, { i: StackItem; d: StackItem['today']['doses'][number] }[]>())].sort((a, b) => a[0].localeCompare(b[0]))
   async function takeAll(list: { i: StackItem; d: StackItem['today']['doses'][number] }[]) {
@@ -755,11 +801,15 @@ function SupplementsToday({ items, date }: { items?: StackItem[]; date: string }
   }
   return (
     <>
-      <div className="sec-t">
-        <span className="h-ic"><Icon name="pill" />{t('dash.supplementsToday')}</span>
+      <div className="sec-t" data-tour="today-supps">
+        <button type="button" className="h-ic press" aria-expanded={!folded} onClick={() => fold(!folded)}>
+          <Icon name="pill" />{t('dash.supplementsToday')}
+          <span className="num muted font-normal">{t('dash.suppCount', { taken: doses.filter((d) => d.taken).length, n: doses.length })}</span>
+          <Icon name={folded ? 'chevronRight' : 'chevronDown'} className="dim" />
+        </button>
         <Link href="/supplements" className="hit text-acc-ink">{t('common.more')}</Link>
       </div>
-      <section className="sect-b mb-3">
+      {!folded && <section className="sect-b mb-3" data-tour="today-supps-b">
         {groups.map(([time, list]) => {
           const open = list.filter((x) => !x.d.taken)
           return (
@@ -788,8 +838,8 @@ function SupplementsToday({ items, date }: { items?: StackItem[]; date: string }
             </Fragment>
           )
         })}
-      </section>
-      {allTaken && <p className="small muted mb-3">{t('dash.allTaken')}</p>}
+      </section>}
+      {allTaken && !folded && <p className="small muted mb-3">{t('dash.allTaken')}</p>}
     </>
   )
 }
@@ -1041,6 +1091,49 @@ function CheckInPill({ today }: { today: string }) {
       <span>{t('checkin.ready')}</span>
       <Icon name="chevronRight" className="chev" />
     </Link>
+  )
+}
+
+/** What the day's targets are: training, rest, or (my own week) a high or low day. */
+type DayKind = { training: boolean | null; delta: number; swapped?: boolean }
+
+/**
+ * The training or rest chip. With fixed days or openGym it is a switch for this one day (#91):
+ * a tap makes it the other kind, a tap on a swapped day puts it back on the schedule.
+ */
+function DayKindChip({ date, day }: { date: string; day: DayKind }) {
+  const { t, fmt } = useApp()
+  const [busy, setBusy] = useState(false)
+  const high = day.training ?? day.delta > 0
+  const icon = day.training === null ? (high ? 'flame' : 'moon') : day.training ? 'dumbbell' : 'moon'
+  const text =
+    day.training === null
+      ? t(high ? 'dayT.pillHigh' : 'dayT.pillLow', { kcal: fmt.num(Math.abs(day.delta)) })
+      : day.training
+        ? t('dayT.pillTrain', { kcal: fmt.num(day.delta) })
+        : t('dayT.pillRest', { kcal: fmt.num(-day.delta) })
+  const cls = 'train-chip' + (high ? ' done' : ' rest')
+  if (day.training === null) return <span className={cls}><Icon name={icon} />{text}</span>
+  const hint = t(day.swapped ? 'dayT.swapBack' : day.training ? 'dayT.swapToRest' : 'dayT.swapToTrain')
+  async function swap() {
+    setBusy(true)
+    try {
+      const kind = day.swapped ? null : day.training ? 'rest' : 'train'
+      const r = await api<{ training: boolean; swapped: boolean }>('/api/v1/me/targets/swap', { method: 'PUT', body: { date, kind } })
+      invalidate('/api/v1/me/targets', '/api/v1/analytics/')
+      toast(t(!r.swapped ? 'dayT.swapUndone' : r.training ? 'dayT.swappedTrain' : 'dayT.swappedRest'))
+    } catch (e) {
+      toast(errorText(e, t), true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button className={cls} onClick={() => void swap()} disabled={busy} aria-label={`${text} ${hint}`} title={hint}>
+      <Icon name={icon} />
+      {text}
+      {day.swapped && <Icon name="arrowsCycle" />}
+    </button>
   )
 }
 

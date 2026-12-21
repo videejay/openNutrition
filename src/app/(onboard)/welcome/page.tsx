@@ -3,6 +3,7 @@
 // supplements) that set targets, meals and the supplement stack in one go. Every step can be
 // skipped, the computed targets can be edited before saving, and the survey can be run again
 // from Settings (then only the target questions, when opened from the targets page).
+import { markSetupDone } from '@/lib/client/tour'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityRings } from '@/components/ActivityRings'
@@ -15,7 +16,7 @@ import { LOCALES } from '@/i18n'
 import { api, invalidate, useApi } from '@/lib/client/api'
 import { addDays, goBack, localISO } from '@/lib/client/format'
 import type { Supplement, User } from '@/lib/client/types'
-import { PACE_KG_PER_WEEK, suggestTargets, type Everyday, type Goal, type Pace, type Sex } from '@/lib/targets'
+import { PACE_PCT_PER_WEEK, paceKgPerWeek, suggestTargets, type Everyday, type Goal, type Pace, type Sex } from '@/lib/targets'
 import type { MessageKey } from '@/i18n'
 
 type Step = 'intro' | 'goal' | 'pace' | 'body' | 'activity' | 'result' | 'meals' | 'supps' | 'done'
@@ -23,18 +24,22 @@ const FULL: Step[] = ['intro', 'goal', 'pace', 'body', 'activity', 'result', 'me
 const TARGETS_ONLY: Step[] = ['goal', 'pace', 'body', 'activity', 'result']
 
 const MEAL_OPTIONS = ['breakfast', 'lunch', 'pre_workout', 'post_workout', 'dinner', 'snacks'] as const
+// most useful first, from a lifter's review (Discord, Dec 2026): fish oil is not just "omega-3", it brings
+// EPA and DHA straight from fish, and B6 was missing
 const SUPPS = [
   { id: 'creatine', q: 'creatine', category: 'creatine', icon: 'bolt' },
-  { id: 'whey', q: 'whey', category: 'protein', icon: 'drop' },
-  { id: 'casein', q: 'casein', category: 'protein', icon: 'moon' },
+  { id: 'fishoil', q: 'fish oil', category: 'omega3', icon: 'drop' },
   { id: 'vitd', q: 'vitamin d', category: 'vitamin', icon: 'star' },
   { id: 'magnesium', q: 'magnesium', category: 'mineral', icon: 'leaf' },
-  { id: 'omega3', q: 'omega-3', category: 'omega3', icon: 'drop' },
   { id: 'zinc', q: 'zinc', category: 'mineral', icon: 'shield' },
-  { id: 'vitc', q: 'vitamin c', category: 'vitamin', icon: 'sparkles' },
+  { id: 'casein', q: 'casein', category: 'protein', icon: 'moon' },
+  { id: 'omega3', q: 'omega-3', category: 'omega3', icon: 'drop' },
+  { id: 'b6', q: 'vitamin b6', category: 'vitamin', icon: 'sparkles' },
   { id: 'multi', q: 'multivitamin', category: 'multivitamin', icon: 'pill' },
+  { id: 'vitc', q: 'vitamin c', category: 'vitamin', icon: 'sparkles' },
   { id: 'electrolytes', q: 'electrolyte', category: 'electrolyte', icon: 'drop' },
   { id: 'preworkout', q: 'pre-workout', category: 'preworkout', icon: 'flame' },
+  { id: 'whey', q: 'whey', category: 'protein', icon: 'drop' },
 ] as const
 type SuppId = (typeof SUPPS)[number]['id']
 const TIMES = { morning: '08:00', noon: '12:00', evening: '19:00' } as const
@@ -267,7 +272,7 @@ export default function WelcomePage() {
                 icon={{ easy: 'leaf', normal: 'chartLine', fast: 'bolt' }[pc]}
                 tint={{ easy: 'var(--teal)', normal: 'var(--blue)', fast: 'var(--orange)' }[pc]}
                 title={t(`welcome.pace.${pc}` as MessageKey)}
-                sub={t('welcome.pace.perWeek', { v: fmt.weight(PACE_KG_PER_WEEK[goal][pc]) })}
+                sub={weightKg ? t('welcome.pace.perWeekPctKg', { pct: fmt.num(PACE_PCT_PER_WEEK[goal][pc], 2), v: fmt.weight(Math.abs(paceKgPerWeek(goal, pc, weightKg))) }) : t('welcome.pace.perWeekPct', { pct: fmt.num(PACE_PCT_PER_WEEK[goal][pc], 2) })}
                 on={pace === pc}
                 onClick={() => setPace(pc)}
               />
@@ -467,7 +472,8 @@ export default function WelcomePage() {
       <div className="wz-foot">
         {step === 'done' ? (
           <>
-            <button className="btn primary" onClick={() => router.replace('/')}>{t('welcome.start')}</button>
+            {/* a first setup done: Today offers the app tour once (lib/client/tour.ts) */}
+            <button className="btn primary" onClick={() => { if (!fromSettings) markSetupDone(); router.replace('/') }}>{t('welcome.start')}</button>
             <button className="btn plain mt-1" onClick={() => router.replace('/settings/import')}>{t('welcome.import')}</button>
           </>
         ) : step === 'supps' ? (

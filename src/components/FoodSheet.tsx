@@ -317,7 +317,7 @@ function FoodForm({ onClose, food, date, meal, entry, sourceKind = 'search', fav
       {food.qualityFlags?.includes('implausible') && <div className="banner"><Icon name="warning" /><span>{t('food.implausible')}</span></div>}
 
       {/* amount: stepper, unit, one-tap amounts */}
-      <div className="fs-amount">
+      <div className="fs-amount" data-tour="food-amount">
         <div className="flex-1 min-w-0">
           <Stepper value={amount} onChange={setAmount} step={stepFor(unit)} min={0} max={100000} ariaLabel={t('food.amount')} />
         </div>
@@ -333,7 +333,7 @@ function FoodForm({ onClose, food, date, meal, entry, sourceKind = 'search', fav
         </label>
       </div>
       {quickAmounts(unit).length > 0 && (
-        <div className="chips fs-quick" role="group" aria-label={t('food.quickAmounts')}>
+        <div className="chips fs-quick" data-tour="food-quick" role="group" aria-label={t('food.quickAmounts')}>
           {quickAmounts(unit).map((q) => (
             <button key={q} className={'chip' + (amount === q ? ' on' : '')} onClick={() => setAmount(q)}>
               {q === 0.5 ? '½' : q === 1.5 ? '1½' : fmt.num(q)}
@@ -429,10 +429,13 @@ function FoodForm({ onClose, food, date, meal, entry, sourceKind = 'search', fav
       {footer}
 
       <div className="sheet-foot">
-        <button className="btn primary" onClick={submit} disabled={busy || !amount || !result?.ok}>
+        <button className="btn primary" data-tour="food-log" onClick={submit} disabled={busy || !amount || !result?.ok}>
           {busy ? t('common.loading') : entry ? t('food.update') : t('food.log')}
           {!busy && energy !== undefined && <span className="opacity-70 font-medium">· {fmt.energy(energy)}</span>}
         </button>
+        {food.recipeId && !entry && (
+          <Link className="btn plain mt-2" href={`/recipes/new?copy=${food.recipeId}`} onClick={onClose}><Icon name="copy" /> {t('common.duplicate')}</Link>
+        )}
       </div>
     </>
   )

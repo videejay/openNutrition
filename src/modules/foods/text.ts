@@ -2,7 +2,7 @@ import { scriptRegExp } from './scripts'
 
 // Han is active; kana and Hangul are declared in scripts.ts for the Japanese and Korean packs, but
 // keeping them before those packs exist would make keys that no locale can search.
-const DROP = scriptRegExp(['han'])
+const DROP = scriptRegExp(['han'], 'gu')
 
 /** Lowercase, strip accents and punctuation, collapse whitespace, keep Han: the form stored in search_text. */
 export function searchKey(...parts: (string | null | undefined)[]): string {

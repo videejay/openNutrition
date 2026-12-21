@@ -7,8 +7,13 @@ the other's database. They may talk later through documented, versioned HTTP API
 
 - **Stable identifiers**: users and all records use UUIDs that never change.
 - **Versioned API**: everything lives under `/api/v1`. Additive changes stay in v1; breaking changes get v2.
-- **Scoped personal access tokens**: Settings → Connected apps creates a token with the `summary:read` scope.
-  It is shown once, stored as SHA-256, revocable, and refused everywhere except the integration endpoint.
+- **Scoped personal access tokens**: Settings → Connected apps creates a token. The person picks its scopes:
+  `summary:read` (the default: daily totals, body weight, fasting timer, no foods) and/or `coach:read` (the
+  coach view at `GET /api/v1/share`: totals, foods eaten, day notes, weight, measurements, check-ins). It is
+  shown once, stored as SHA-256, revocable, and refused everywhere its scopes do not reach.
+  `POST /api/v1/me/tokens` (session only) takes `{ "name": "…", "scopes": ["summary:read"] }`. Only the
+  self-grantable scopes `summary:read` and `coach:read` are accepted; anything else (unknown, empty list)
+  answers **400**. Duplicates collapse. `GET /api/v1/me/tokens` lists each token with its `scopes`.
 - **Shareable summary** (`GET /api/v1/integration/summary?from=YYYY-MM-DD&to=YYYY-MM-DD`,
   `Authorization: Bearer on_…`):
 
@@ -19,8 +24,8 @@ the other's database. They may talk later through documented, versioned HTTP API
   "range": { "from": "2026-10-01", "to": "2026-10-07" },
   "units": { "energy": "kcal", "mass": "g", "weight": "kg" },
   "days": [
-    { "date": "2026-10-05", "energy": 2512, "protein": 171, "carbohydrate": 280, "fat": 74,
-      "complete": true, "estimatedShare": 0.1, "targets": { "energy": 2600, "protein": 170 } }
+    { "date": "2026-10-05", "energy": 2512, "protein": 171, "carbohydrate": 280, "fat": 74, "fibre": 31.5,
+      "complete": true, "estimatedShare": 0.1, "targets": { "energy": 2600, "protein": 170, "fibre": 36 } }
   ],
   "bodyWeights": [{ "date": "2026-10-05", "weightKg": 82.1 }]
 }
@@ -30,6 +35,9 @@ Only logged days appear. `complete: false` means at least one entry lacked energ
 bound. No food names, photos or supplement details are exposed.
 
 ### Additive fields (v1 stays v1)
+
+- `days[].fibre` (grams, or `null` when no entry that day carried fibre) and `days[].targets.fibre` (grams,
+  `null` when no fibre target is set). Added in 0.3.3; older servers leave both out.
 
 - `days[].proteinMeals` (integer 0 to 12): the meals that day (drinks left out) that reached the protein-meal
   threshold, the same count as the dots on Today: 0.4 g per kg of the latest weigh-in in the 90 days before

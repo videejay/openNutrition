@@ -71,6 +71,13 @@ export interface Dialect {
   upsertReturning<T extends PgTable>(db: Db, table: T, values: Insert<T> | Insert<T>[], o: { target: AnyPgColumn | AnyPgColumn[]; set: SetOf<T> }): Promise<Row<T>[]>
   /** In an upsert's `set`: the value the insert would have written into this column. */
   excluded(col: AnyPgColumn): SQL
+  /**
+   * A condition several columns of one upsert's `set` test: `first` goes into the column that comes
+   * first in the table (Drizzle writes the set in table order), `again` into the later ones. MariaDB
+   * assigns in order and, once a JSON column is assigned, its VALUES() reads back broken JSON; so it
+   * evaluates the condition once into a session variable. PostgreSQL just repeats it.
+   */
+  upsertFlag(name: string, cond: SQL): { first: SQL; again: SQL }
   updateReturning<T extends PgTable>(db: Db, table: T, set: SetOf<T>, where: SQL | undefined): Promise<Row<T>[]>
   deleteReturning<T extends PgTable>(db: Db, table: T, where: SQL | undefined): Promise<Row<T>[]>
 

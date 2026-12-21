@@ -42,7 +42,7 @@ export const FLING = 0.5
 export const RESIST = 0.35
 /** How far a row with no end-side action gives toward the end before it stops. */
 export const BAND = 14
-const PEEK = 32
+const PEEK = 40
 
 /** +1 in a left-to-right page, -1 in a right-to-left one: logical offset × this = pixels. */
 export const lineDir = (): number => (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? -1 : 1)
@@ -231,6 +231,7 @@ export function useSwipeRow({ canDelete = true, canCopy = true, canSwipe, onComm
     clearTimers()
     if (peeking.current) clearTimeout(peeking.current)
     peeking.current = null
+    outerRef.current?.classList.remove('swpeek')
     anim.current?.cancel?.()
     anim.current = null
     busy.current = false
@@ -339,7 +340,7 @@ export function useSwipeRow({ canDelete = true, canCopy = true, canSwipe, onComm
     if (width && inEdgeZone(e.clientX, width)) return
     // A real touch beats the first-use hint: it stops where it is and the row is the finger's
     // (QA 10-06: a swipe in the hint's first two seconds used to be swallowed).
-    if (peeking.current) { clearTimeout(peeking.current); peeking.current = null; paint(0) }
+    if (peeking.current) { clearTimeout(peeking.current); peeking.current = null; outerRef.current?.classList.remove('swpeek'); paint(0) }
     g.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, o0: o.current, lock: null, samples: [] }
   }
   const onPointerMove = (e: React.PointerEvent) => {
@@ -384,19 +385,24 @@ export function useSwipeRow({ canDelete = true, canCopy = true, canSwipe, onComm
     release(cancelled ? 0 : velocityOf(d.samples))
   }
 
-  // The first-use hint: a nudge toward the start (red shows), back, toward the end, back. A
-  // delete-only row nudges toward the start only.
-  const peek = useCallback(() => {
-    if (reducedMotion() || busy.current || peeking.current || g.current) return
-    const steps: [number, number][] = [[-PEEK, 250], [0, 250], ...(props.current.canCopy === false ? [] : ([[PEEK, 250], [0, 250]] as [number, number][]))]
+  // The first-use hint: a nudge toward the start (its colour shows underneath), back, toward the
+  // end, back. A row with one side only nudges that way only. True when it played; while it plays
+  // the row carries .swpeek (the e2e reads it).
+  const peek = useCallback((): boolean => {
+    if (reducedMotion() || busy.current || peeking.current || g.current) return false
+    const toStart = !!delRef.current, toEnd = !!cpRef.current && props.current.canCopy !== false
+    if (!toStart && !toEnd) return false
+    const steps: [number, number][] = [...(toStart ? ([[-PEEK, 300], [0, 300]] as [number, number][]) : []), ...(toEnd ? ([[PEEK, 300], [0, 300]] as [number, number][]) : [])]
+    outerRef.current?.classList.add('swpeek')
     let k = 0
     const step = () => {
-      if (k >= steps.length) { peeking.current = null; return }
+      if (k >= steps.length) { peeking.current = null; outerRef.current?.classList.remove('swpeek'); return }
       const [off, ms] = steps[k++]
       paint(off, ms)
       peeking.current = setTimeout(step, ms + 50)
     }
     step()
+    return true
   }, [paint])
 
   return {

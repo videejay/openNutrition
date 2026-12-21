@@ -87,6 +87,10 @@ export async function createDb(url: string, opts: MigrateOpts = {}): Promise<DbH
       },
       opts,
     )
+  } else {
+    const { postgresJsClient } = await import('./migrate/clients')
+    const { warnIfBehind } = await import('./migrate/warn')
+    await warnIfBehind(postgresJsClient(client))
   }
   return { db, close: () => client.end() }
 }
@@ -107,9 +111,17 @@ export function getDb(): Promise<Db> {
   return g.__onDb.then((h) => h.db)
 }
 
+/** Closes the process database (on shutdown): PGlite writes its data out, postgres ends the pool. */
+export async function closeDb(): Promise<void> {
+  const open = g.__onDb
+  g.__onDb = undefined
+  if (open) await (await open).close()
+}
+
 /** Test helper: swap the process database. */
 export function setDbForTests(handle: DbHandle | undefined) {
   g.__onDb = handle ? Promise.resolve(handle) : undefined
 }
 
+export { warnIfBehind } from './migrate/warn'
 export { schema }

@@ -112,16 +112,38 @@ const mounted = new Map<string, number>()
 const subs = new Set<() => void>()
 const notify = () => subs.forEach((f) => f())
 
-async function fetchPath(path: string) {
-  try {
-    const raw = await api(path)
-    entries.set(path, { raw, data: overlay(path, raw), error: null })
-  } catch (e) {
-    const err = e instanceof ApiError ? e : new ApiError(0, 'offline', String(e))
-    const prev = entries.get(path)
-    entries.set(path, { raw: prev?.raw, data: prev?.data, error: err })
-  }
-  notify()
+// one request per path at a time: two cards asking for the same thing share it (Today asked for
+// the openGym training twice). `fresh` (after a write, a reload, back online) always asks again,
+// and only the newest answer for a path is kept.
+const inflight = new Map<string, { n: number; p: Promise<void> }>()
+let seq = 0
+/** when each path last came back: a card mounting a moment after another got the same answer uses it */
+const gotAt = new Map<string, number>()
+const FRESH_MS = 3000
+
+function fetchPath(path: string, fresh = false): Promise<void> {
+  const running = inflight.get(path)
+  if (running && !fresh) return running.p
+  if (!fresh && entries.get(path)?.error === null && Date.now() - (gotAt.get(path) ?? 0) < FRESH_MS) return Promise.resolve()
+  const n = ++seq
+  const p = (async () => {
+    try {
+      const raw = await api(path)
+      if (inflight.get(path)?.n !== n) return
+      entries.set(path, { raw, data: overlay(path, raw), error: null })
+      gotAt.set(path, Date.now())
+    } catch (e) {
+      if (inflight.get(path)?.n !== n) return
+      const err = e instanceof ApiError ? e : new ApiError(0, 'offline', String(e))
+      const prev = entries.get(path)
+      entries.set(path, { raw: prev?.raw, data: prev?.data, error: err })
+    } finally {
+      if (inflight.get(path)?.n === n) inflight.delete(path)
+    }
+    notify()
+  })()
+  inflight.set(path, { n, p })
+  return p
 }
 
 // the outbox changed: show waiting writes in every cached answer they belong to
@@ -133,15 +155,16 @@ if (typeof window !== 'undefined')
 
 /** Refetch every mounted path that starts with one of the prefixes; drop the others from the cache. */
 export function invalidate(...prefixes: string[]) {
-  for (const key of [...entries.keys()]) {
+  // a first answer still on its way counts too: it was asked before the change and would show the old state
+  for (const key of new Set([...entries.keys(), ...inflight.keys()])) {
     if (!prefixes.some((p) => key.startsWith(p))) continue
-    if (mounted.get(key)) void fetchPath(key)
+    if (mounted.get(key)) void fetchPath(key, true)
     else entries.delete(key)
   }
 }
 
 if (typeof window !== 'undefined') {
-  const refreshAll = () => mounted.forEach((n, key) => n > 0 && void fetchPath(key))
+  const refreshAll = () => mounted.forEach((n, key) => n > 0 && void fetchPath(key, true))
   window.addEventListener('online', refreshAll)
   window.addEventListener('focus', refreshAll)
 }
@@ -151,7 +174,7 @@ export interface ApiState<T> {
   error: ApiError | null
   loading: boolean
   reload: () => Promise<void>
-  setData: (d: T) => void
+  setData: (d: T | ((prev: T | undefined) => T)) => void
 }
 
 const subscribe = (cb: () => void) => {
@@ -171,11 +194,12 @@ export function useApi<T>(path: string | null): ApiState<T> {
       mounted.set(path, (mounted.get(path) ?? 1) - 1)
     }
   }, [path])
-  const reload = useCallback(() => (path ? fetchPath(path) : Promise.resolve()), [path])
+  const reload = useCallback(() => (path ? fetchPath(path, true) : Promise.resolve()), [path])
   const setData = useCallback(
-    (d: T) => {
+    (d: T | ((prev: T | undefined) => T)) => {
       if (!path) return
-      entries.set(path, { raw: d, data: overlay(path, d), error: null })
+      const next = typeof d === 'function' ? (d as (prev: T | undefined) => T)(entries.get(path)?.raw as T | undefined) : d
+      entries.set(path, { raw: next, data: overlay(path, next), error: null })
       notify()
     },
     [path],

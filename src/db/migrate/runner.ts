@@ -66,6 +66,15 @@ async function ledger(s: MigrationSession, log: GeneratedChangelog): Promise<{ r
   return { ran, order }
 }
 
+/** The changesets the database has not run yet (all of them before Liquibase's ledger exists). Takes no lock. */
+export async function pendingChangeSets(client: MigrationClient, log: GeneratedChangelog): Promise<GeneratedChangeSet[]> {
+  return client.session(async (s) => {
+    if (!(await tableExists(s, log.table))) return log.changeSets
+    const { ran } = await ledger(s, log)
+    return log.changeSets.filter((c) => !ran.has(key(c)))
+  })
+}
+
 async function record(s: MigrationSession, log: GeneratedChangelog, c: GeneratedChangeSet, order: number, execType: 'EXECUTED' | 'MARK_RAN', deployment: string) {
   const now = s.dbms === 'postgresql' ? 'now()' : 'now(3)'
   const v = (x: string | number | null) => literal(s, x)

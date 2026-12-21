@@ -47,12 +47,21 @@ export type SearchScriptName = keyof typeof SEARCH_SCRIPTS
 
 const escapeClass = (n: number) => `\\u{${n.toString(16)}}`
 
-/** A JavaScript character class for the selected scripts, for use with the `u` flag. */
-export function scriptRegExp(names: readonly SearchScriptName[]): RegExp {
+/**
+ * The only flag combinations that make sense here: `u` is required for the astral ranges, and
+ * `g` is opt-in for `String.replace`. Rejecting 'g' alone keeps a caller from silently dropping `u`.
+ */
+export type ScriptRegExpFlags = 'u' | 'gu'
+
+/**
+ * A JavaScript character class for the selected scripts, for use with the `u` flag.
+ * The default is not global so callers can reuse it with `.test`; pass `'gu'` to replace all.
+ */
+export function scriptRegExp(names: readonly SearchScriptName[], flags: ScriptRegExpFlags = 'u'): RegExp {
   const chars = names
     .flatMap((name) => SEARCH_SCRIPTS[name].ranges.map(([a, b]) => (a === b ? escapeClass(a) : `${escapeClass(a)}-${escapeClass(b)}`)))
     .join('')
-  return new RegExp(`[^${chars}a-z0-9%.,+ ]+`, 'gu')
+  return new RegExp(`[^${chars}a-z0-9%.,+ ]+`, flags)
 }
 
 /**

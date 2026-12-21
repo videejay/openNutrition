@@ -24,6 +24,25 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(OnFilesPlugin())
         bridge?.registerPluginInstance(OnScanPlugin())
         stopFocusZoom()
+        undoStuckZoom()
+    }
+
+    /**
+     * If the page got zoomed in anyway (an app or server from before the cap, a field focused
+     * before the cap landed), the cap then also stops the pinch that would undo it: the page stayed
+     * about 15% too big, cut on the right, with the tab bar sliding sideways (TestFlight, Dec 8).
+     * The page never wants to be bigger than 1, so whenever the keyboard goes away or the app comes
+     * back to the front, a zoom above 1 goes back to 1.
+     */
+    private func undoStuckZoom() {
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(resetZoom), name: UIResponder.keyboardDidHideNotification, object: nil)
+        center.addObserver(self, selector: #selector(resetZoom), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    @objc private func resetZoom() {
+        guard let scroll = webView?.scrollView, scroll.zoomScale > 1.01 else { return }
+        scroll.setZoomScale(1, animated: true)
     }
 
     /**

@@ -18,7 +18,8 @@ can search.
 ## Enabling another script
 
 1. Add or adjust the ranges in `SEARCH_SCRIPTS` and include the script in `searchKey()` (for example
-   `scriptRegExp(['han', 'kana'])` for Japanese).
+   `scriptRegExp(['han', 'kana'], 'gu')` for Japanese, because `searchKey()` uses it with
+   `String.replace` and needs every disallowed run replaced).
 2. Add the next migration (the journal currently ends at `0021`). Its `[^...]` class must contain
    `scriptSqlClass(['han', 'kana'])`; SQL cannot import TypeScript, so the parity test compares the
    literal class in the migration with `scriptSqlClass()`.

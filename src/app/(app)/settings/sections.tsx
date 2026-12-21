@@ -9,6 +9,7 @@ import { SwipeRow } from '@/components/SwipeRow'
 import { ImportPage } from './ImportPage'
 import { Invites } from './Invites'
 import { UpdatesPage } from './Updates'
+import { TutorialsPage } from './Tutorials'
 import { IS_LOCAL } from '@/lib/client/local'
 import { saveFromApi } from '@/lib/client/saveFile'
 import { PhoneBackup } from './PhoneBackup'
@@ -51,6 +52,8 @@ export const PAGES = {
   account: { title: 'settings.account', icon: 'person', tint: 'var(--grey)' },
   // only reachable from the app section of the settings root (the Android app)
   updates: { title: 'update.title', icon: 'download', tint: 'var(--blue)' },
+  // the app tour and the tutorials, run again (components/Tour.tsx)
+  tutorials: { title: 'tour.tutorials', icon: 'bookmark', tint: 'var(--purple)' },
 } as const satisfies Record<string, { title: MessageKey; icon: string; tint: string; parent?: string }>
 export type PageId = keyof typeof PAGES
 
@@ -90,6 +93,8 @@ export function SettingsPageBody({ page }: { page: PageId }) {
       return <AccountPage />
     case 'updates':
       return <UpdatesPage />
+    case 'tutorials':
+      return <TutorialsPage />
   }
 }
 
@@ -103,7 +108,7 @@ function TargetsPage() {
   const r = useApi<TargetsResp>('/api/v1/me/targets')
   return (
     <>
-      {r.data ? <TargetsForm key={JSON.stringify(r.data.base ?? r.data.current)} current={r.data.base ?? r.data.current} kj={user.energyUnit === 'kj'} /> : <div className="sect-b skeleton mb-5" style={{ height: 330 }} />}
+      {r.data ? <TargetsForm key={JSON.stringify(r.data.base ?? r.data.current)} current={r.data.base ?? r.data.current} history={r.data.history} kj={user.energyUnit === 'kj'} /> : <div className="sect-b skeleton mb-5" style={{ height: 330 }} />}
       {r.data && <DayTargetsSection base={r.data.base ?? r.data.current} />}
       {r.data && <MealSplitSection base={r.data.base ?? r.data.current} />}
       <Section>
@@ -191,7 +196,7 @@ function DayTargetsSection({ base }: { base: Targets | null }) {
         )}
       </div>
       <div className="sect-f">
-        {!base?.energy ? t('dayT.needEnergy') : c.enabled && custom ? (off === 0 ? t('dayT.customFit') : t(off > 0 ? 'dayT.customOver' : 'dayT.customUnder', { kcal: fmt.num(Math.abs(off)) })) : c.enabled ? t('dayT.summary', { plus: fmt.num(c.extraKcal), minus: fmt.num(restLess), n: perWeek }) : t('dayT.off')}
+        {!base?.energy ? t('dayT.needEnergy') : c.enabled && custom ? (off === 0 ? t('dayT.customFit') : t(off > 0 ? 'dayT.customOver' : 'dayT.customUnder', { kcal: fmt.num(Math.abs(off)) })) : c.enabled ? `${t('dayT.summary', { plus: fmt.num(c.extraKcal), minus: fmt.num(restLess), n: perWeek })} ${t('dayT.swapTip')}` : t('dayT.off')}
       </div>
     </section>
   )
@@ -261,7 +266,7 @@ const TARGET_FIELDS: [keyof Targets, string][] = [
   ['water', 'ml'],
 ]
 
-function TargetsForm({ current, kj }: { current: Targets | null; kj: boolean }) {
+function TargetsForm({ current, history, kj }: { current: Targets | null; history: { effectiveFrom: string }[]; kj: boolean }) {
   const { t, fmt, user } = useApp()
   const rings = userRings(user)
   const dot = (k: string) => {
@@ -275,6 +280,7 @@ function TargetsForm({ current, kj }: { current: Targets | null; kj: boolean }) 
   const [from, setFrom] = useState(today)
   const [busy, setBusy] = useState(false)
   const dateRef = useRef<HTMLInputElement>(null)
+  const replaced = from < today ? history.filter((h) => h.effectiveFrom > from && h.effectiveFrom <= today).length : 0
   // protein and fat per kg of body weight instead of grams: the weekly check-in keeps them in step with the weight
   const patchMe = usePatchMe()
   const savedPk = user.settings.macroPerKg ? { protein: user.settings.macroPerKg.protein ?? 2, fat: user.settings.macroPerKg.fat ?? 0.8 } : null
@@ -290,7 +296,8 @@ function TargetsForm({ current, kj }: { current: Targets | null; kj: boolean }) 
     for (const [k, v] of Object.entries(vals)) if (v !== null) targets[k] = k === 'energy' && kj ? v / 4.184 : k === 'water' ? Math.round(fmt.toMl(v)) : v
     setBusy(true)
     try {
-      await api('/api/v1/me/targets', { method: 'PUT', body: { effectiveFrom: from, targets } })
+      // from a past date on means up to today too: the later targets in between make way (#94)
+      await api('/api/v1/me/targets', { method: 'PUT', body: { effectiveFrom: from, targets, ...(from < today ? { replaceUntil: today } : {}) } })
       if (JSON.stringify(pk) !== JSON.stringify(savedPk)) await patchMe({ settings: { macroPerKg: pk } })
       invalidate('/api/v1/me/targets', '/api/v1/analytics/', '/api/v1/checkin')
       toast(t('common.saved'))
@@ -426,7 +433,7 @@ function TargetsForm({ current, kj }: { current: Targets | null; kj: boolean }) 
             </span>
           </div>
         </div>
-        <div className="sect-f">{from < today ? t('settings.targetsPast') : t('settings.targetsHint')}</div>
+        <div className="sect-f">{from < today ? t('settings.targetsPast') + (replaced ? ' ' + t(replaced === 1 ? 'settings.targetsReplacesOne' : 'settings.targetsReplaces', { n: replaced }) : '') : t('settings.targetsHint')}</div>
       </section>
       <div className={'save-bar' + (dirty ? ' show' : '')}>
         <button className="btn primary" onClick={save} disabled={busy || !dirty}>{t('common.save')}</button>
@@ -1008,11 +1015,21 @@ const EXPORTS: { path: string; title: MessageKey; tint: string }[] = [
   { path: INSULIN_CSV, title: 'settings.exportCsvInsulin', tint: 'var(--green)' },
 ]
 
+/** What a personal token may read, as the server allows it (SELF_GRANTABLE_SCOPES). Daily totals is the default. */
+type TokenScope = 'summary:read' | 'coach:read'
+const TOKEN_SCOPES: { scope: TokenScope; title: MessageKey; sub: MessageKey }[] = [
+  { scope: 'summary:read', title: 'settings.scopeSummary', sub: 'settings.scopeSummarySub' },
+  { scope: 'coach:read', title: 'settings.scopeCoach', sub: 'settings.scopeCoachSub' },
+]
+
 function DataPage() {
   const { t, fmt } = useApp()
-  const tokens = useApi<{ items: { id: string; name: string; hint: string; createdAt: string; lastUsedAt: string | null }[] }>('/api/v1/me/tokens')
+  const tokens = useApi<{ items: { id: string; name: string; hint: string; createdAt: string; lastUsedAt: string | null; scopes: string[] }[] }>('/api/v1/me/tokens')
   const [tokOpen, setTokOpen] = useState(false)
   const [tokName, setTokName] = useState('openGym')
+  const [tokScopes, setTokScopes] = useState<TokenScope[]>(['summary:read'])
+  const toggleScope = (s: TokenScope, on: boolean) => setTokScopes((cur) => TOKEN_SCOPES.map((x) => x.scope).filter((x) => (x === s ? on : cur.includes(x))))
+  const scopeNames = (list: string[]) => TOKEN_SCOPES.filter((x) => list.includes(x.scope)).map((x) => t(x.title)).join(', ')
   const [newToken, setNewToken] = useState<string | null>(null)
   return (
     <>
@@ -1031,7 +1048,7 @@ function DataPage() {
         {tokens.data?.items.map((k) => (
           <div key={k.id} className="lrow">
             <span className="lrow-i" style={{ '--tint': 'var(--grey)' } as React.CSSProperties}><Icon name="key" /></span>
-            <span className="lrow-m"><span className="lrow-t">{k.name}</span><span className="lrow-s">…{k.hint} · {fmt.date(k.createdAt.slice(0, 10))}</span></span>
+            <span className="lrow-m"><span className="lrow-t">{k.name}</span><span className="lrow-s">…{k.hint} · {fmt.date(k.createdAt.slice(0, 10))}{k.scopes?.length ? ` · ${scopeNames(k.scopes)}` : ''}</span></span>
             <button className="btn danger xs" onClick={async () => {
               if (!window.confirm(t('settings.revokeConfirm', { name: k.name }))) return
               try {
@@ -1043,7 +1060,7 @@ function DataPage() {
             }}>{t('settings.revoke')}</button>
           </div>
         ))}
-        <button className="lrow tap acc" onClick={() => { setNewToken(null); setTokOpen(true) }}>
+        <button className="lrow tap acc" onClick={() => { setNewToken(null); setTokScopes(['summary:read']); setTokOpen(true) }}>
           <span className="lrow-i"><Icon name="plus" /></span>
           <span className="lrow-t">{t('settings.newToken')}</span>
         </button>
@@ -1060,10 +1077,23 @@ function DataPage() {
             <p className="small muted mb-3">{t('settings.tokensHint')}</p>
             <label className="lbl" htmlFor="tok-name">{t('settings.tokenName')}</label>
             <input id="tok-name" className="field on2 mb-3" value={tokName} onChange={(e) => setTokName(e.target.value)} />
-            <button className="btn primary" disabled={!tokName.trim()} onClick={async () => {
-              const r = await api<{ token: string }>('/api/v1/me/tokens', { body: { name: tokName.trim(), scopes: ['summary:read'] } })
-              setNewToken(r.token)
-              invalidate('/api/v1/me/tokens')
+            <span className="lbl">{t('settings.tokenScopes')}</span>
+            <div className="mb-3">
+              {TOKEN_SCOPES.map((x) => (
+                <div key={x.scope} className="lrow">
+                  <span className="lrow-m"><span className="lrow-t">{t(x.title)}</span><span className="lrow-s">{t(x.sub)}</span></span>
+                  <Switch checked={tokScopes.includes(x.scope)} onChange={(v) => toggleScope(x.scope, v)} label={t(x.title)} />
+                </div>
+              ))}
+            </div>
+            <button className="btn primary" disabled={!tokName.trim() || !tokScopes.length} onClick={async () => {
+              try {
+                const r = await api<{ token: string }>('/api/v1/me/tokens', { body: { name: tokName.trim(), scopes: tokScopes } })
+                setNewToken(r.token)
+                invalidate('/api/v1/me/tokens')
+              } catch (e) {
+                toast(errorText(e, t), true)
+              }
             }}>{t('settings.newToken')}</button>
           </>
         )}

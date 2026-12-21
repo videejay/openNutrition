@@ -62,3 +62,8 @@ some migrations repair existing rows (0018 refolds search keys, 0019 keeps Chine
 app still writing in between would store rows the repair has already passed. The same goes for an import still
 running from the old tools image (`npm run import:off` and the others): stopping the app does not stop it, so let
 it finish or stop it before migrating, and run later imports with the new image.
+
+`AUTO_MIGRATE=false` in `.env` overrides the image (Compose reads `.env` into the app). Until 0.3.2 the
+`.env.example` shipped with `false`, so a server set up from it never migrated on start, and 0.3.2's new column
+broke the diary ("column saved_meal_id does not exist"). Fix: change it to `AUTO_MIGRATE=true` (or delete the
+line) and `docker compose up -d`, or run the `db:migrate` command above once per upgrade.

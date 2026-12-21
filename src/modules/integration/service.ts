@@ -20,12 +20,24 @@ export const SCOPES = {
 } as const
 export type Scope = keyof typeof SCOPES
 
+/**
+ * The scopes a person may put on a token they create themselves in Settings (POST /me/tokens).
+ * An explicit list, not "every key of SCOPES": a scope added later for some other flow is not
+ * self-grantable until it is listed here. Both are read-only; nothing here can change data.
+ */
+export const SELF_GRANTABLE_SCOPES = ['summary:read', 'coach:read'] as const satisfies readonly Scope[]
+
 export const tokenSchema = z.object({
   name: z.string().trim().min(1).max(60),
-  scopes: z.array(z.enum(Object.keys(SCOPES) as [Scope, ...Scope[]])).min(1),
+  // unknown or not self-grantable scopes answer 400; duplicates collapse to one
+  scopes: z
+    .array(z.enum(SELF_GRANTABLE_SCOPES))
+    .min(1)
+    .max(SELF_GRANTABLE_SCOPES.length * 2)
+    .transform((s) => SELF_GRANTABLE_SCOPES.filter((x) => s.includes(x)) as Scope[]),
 })
 
-export async function createToken(db: Db, userId: string, input: z.infer<typeof tokenSchema>) {
+export async function createToken(db: Db, userId: string, input: { name: string; scopes: Scope[] }) {
   const token = `on_${newToken()}`
   const row = await repos(db).integration.createToken({ userId, name: input.name, tokenHash: sha256(token), hint: token.slice(-4), scopes: input.scopes })
   const { tokenHash: _h, ...rest } = row
@@ -170,9 +182,10 @@ export async function summaryV1(db: Db, user: User, from: string, to: string) {
         protein: d.food.protein ?? null,
         carbohydrate: d.food.carbohydrate ?? null,
         fat: d.food.fat ?? null,
+        fibre: d.food.fibre ?? null,
         complete: !d.incomplete,
         estimatedShare: d.estimatedShare,
-        targets: d.targets ? { energy: d.targets.energy ?? null, protein: d.targets.protein ?? null } : null,
+        targets: d.targets ? { energy: d.targets.energy ?? null, protein: d.targets.protein ?? null, fibre: d.targets.fibre ?? null } : null,
         // left out (never null) when it cannot be counted: openGym reads a null as zero meals
         ...(pm.has(d.date) ? { proteinMeals: pm.get(d.date)! } : {}),
       })),

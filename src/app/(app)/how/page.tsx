@@ -5,7 +5,7 @@ import { useApp } from '@/components/AppProvider'
 import { Header, Row, Section } from '@/components/ui'
 import { useApi } from '@/lib/client/api'
 import { localISO } from '@/lib/client/format'
-import { suggestTargets } from '@/lib/targets'
+import { activityFactor, proteinPerKg, suggestTargets } from '@/lib/targets'
 import type { Targets } from '@/lib/client/types'
 
 interface CheckIn {
@@ -15,8 +15,6 @@ interface CheckIn {
   pace: { kgPerWeek: number; reached: boolean; pctPerWeek?: number; taper?: number; fullKgPerWeek?: number }
 }
 
-const PROTEIN_PER_KG = { lose: 2.0, maintain: 1.6, gain: 1.8, recomp: 2.0 } as const
-const EVERYDAY = { sitting: 1.25, mixed: 1.4, active: 1.6 } as const
 
 // the papers and tables behind the numbers; citations stay as published
 const SOURCES: { what: 'rest' | 'kcalPerKg' | 'pace' | 'protein' | 'perMeal' | 'fibre' | 'water' | 'refs'; cite: string; href?: string }[] = [
@@ -45,7 +43,7 @@ export default function HowPage() {
   const targets = tg.data?.base ?? tg.data?.current ?? null
   const sex = p ? (p.sex === 'other' && p.calcAs ? p.calcAs : p.sex) : null
   const sexTerm = sex === 'male' ? 5 : sex === 'female' ? -161 : -78
-  const factor = p ? Math.min(2.1, EVERYDAY[p.everyday] + 0.05 * Math.min(7, Math.max(0, p.trainingDays))) : null
+  const factor = p ? activityFactor(p.everyday, p.trainingDays) : null
   const pace = ci.data?.pace
   const perKg = user.settings.macroPerKg
   const measured = ci.data?.ready ? ci.data.estimate : null
@@ -108,7 +106,7 @@ export default function HowPage() {
           <p className="how-f">{perKg ? t('how.macrosPerKg') : t('how.macrosDefault')}</p>
           {kg && (perKg?.protein || p) && (
             <p className="how-v num">
-              {t('nutrient.protein')}: {n(perKg?.protein ?? PROTEIN_PER_KG[p!.goal], 1)} g × {n(kg, 1)} kg = <b>{n(Math.round(((perKg?.protein ?? PROTEIN_PER_KG[p!.goal]) * kg) / 5) * 5)} g</b>
+              {t('nutrient.protein')}: {n(perKg?.protein ?? proteinPerKg(p!.goal, p!.trainingDays), 1)} g × {n(kg, 1)} kg = <b>{n(Math.round(((perKg?.protein ?? proteinPerKg(p!.goal, p!.trainingDays)) * kg) / 5) * 5)} g</b>
             </p>
           )}
           {targets?.energy !== undefined && targets.protein !== undefined && targets.fat !== undefined && (

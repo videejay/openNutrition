@@ -8,7 +8,7 @@ import { FoodSheet, sheetFoodFromFood, type SheetFood } from '@/components/FoodS
 import Icon from '@/components/Icon'
 import { Header, NumberInput, Segmented, toast, errorText } from '@/components/ui'
 import { api, ApiError, invalidate, useApi } from '@/lib/client/api'
-import { localISO } from '@/lib/client/format'
+import { goBack, localISO } from '@/lib/client/format'
 import type { Food } from '@/lib/client/types'
 import type { MessageKey } from '@/i18n'
 import { SODIUM_TO_SALT } from '@/lib/nutrients/units'
@@ -80,7 +80,8 @@ export default function ContributePage() {
       await api(`/api/v1/foods/${editId}`, { method: 'DELETE' })
       invalidate('/api/v1/foods', '/api/v1/favourites')
       toast(t('common.deleted'))
-      router.back()
+      // opened straight from a link there may be nothing to go back to: then Foods
+      goBack(router, '/foods')
     } catch (e) {
       toast(errorText(e, t), true)
     } finally {
@@ -90,14 +91,14 @@ export default function ContributePage() {
   // read the label from a photo: the model copies the table, the person checks it
   const ai = useApi<{ enabled: boolean; consentRequired: boolean }>('/api/v1/ai/status')
   const [reading, setReading] = useState(false)
-  const [readOk, setReadOk] = useState<null | { fromServing: boolean }>(null)
+  const [readOk, setReadOk] = useState<null | { fromServing: boolean; needWeight?: boolean }>(null)
   async function readLabel(file: File) {
     setReading(true)
     setError(null)
     try {
       const form = new FormData()
       form.append('photo', file)
-      const { label } = await api<{ label: { name: string | null; brand: string | null; basisUnit: 'g' | 'ml'; nutrients: Record<string, number>; servingSize: number | null; convertedFromServing: boolean } }>('/api/v1/ai/label', { form })
+      const { label } = await api<{ label: { name: string | null; brand: string | null; basisUnit: 'g' | 'ml'; nutrients: Record<string, number>; servingSize: number | null; convertedFromServing: boolean; perServing?: boolean } }>('/api/v1/ai/label', { form })
       const n = label.nutrients
       const next: Record<string, number | null> = {}
       for (const f of FIELDS) {
@@ -105,12 +106,13 @@ export default function ContributePage() {
         next[f.key] = v === undefined ? null : Math.round(v * 10) / 10
       }
       setVals(next)
-      setPer('100')
+      // values per serving without a printed weight: the form asks for the weight
+      setPer(label.perServing ? 'serving' : '100')
       setBasis(label.basisUnit)
       if (!name.trim() && label.name) setName(label.name)
       if (!brand.trim() && label.brand) setBrand(label.brand)
       if (label.servingSize && !servingSize) setServingSize(label.servingSize)
-      setReadOk({ fromServing: label.convertedFromServing })
+      setReadOk({ fromServing: label.convertedFromServing, needWeight: !!label.perServing })
     } catch (e) {
       setError((e as ApiError).message)
     } finally {
@@ -150,7 +152,7 @@ export default function ContributePage() {
       if (editId) {
         invalidate('/api/v1/foods', '/api/v1/favourites')
         toast(t('common.saved'))
-        router.back()
+        goBack(router, '/foods')
       } else setCreated(sheetFoodFromFood(r.food))
     } catch (err) {
       const ae = err as ApiError
@@ -171,7 +173,7 @@ export default function ContributePage() {
             <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={reading} data-testid="label-input" onChange={(e) => e.target.files?.[0] && void readLabel(e.target.files[0])} />
           </label>
           <p className="small muted mt-2">{reading ? t('label.readingHint') : t('label.hint')}</p>
-          {readOk && <div className="banner info mt-2"><Icon name="info" /><span>{readOk.fromServing ? t('label.checkServing') : t('label.check')}</span></div>}
+          {readOk && <div className="banner info mt-2"><Icon name="info" /><span>{readOk.needWeight ? t('label.needWeight') : readOk.fromServing ? t('label.checkServing') : t('label.check')}</span></div>}
         </section>
       )}
       <form onSubmit={submit}>

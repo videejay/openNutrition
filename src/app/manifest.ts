@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { headers } from 'next/headers'
-import { translator } from '@/i18n'
+import { translator } from '@/i18n/all'
 import { pickLocale } from '@/i18n/locales'
 
 // Long-press shortcuts on the home-screen icon, in the device's language.

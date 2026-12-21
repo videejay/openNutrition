@@ -58,6 +58,7 @@ export const postgresDialect: Dialect = {
   upsert: async (db, table, values, o) => void (await w(db).insert(table).values(values).onConflictDoUpdate({ target: o.target, set: o.set })),
   upsertReturning: async (db, table, values, o) => (await w(db).insert(table).values(values).onConflictDoUpdate({ target: o.target, set: o.set }).returning()) as never,
   excluded: (col: AnyPgColumn) => sql.raw(`excluded."${col.name}"`),
+  upsertFlag: (_name, cond) => ({ first: cond, again: cond }),
   updateReturning: async (db, table, set, where) => (await w(db).update(table).set(set).where(where).returning()) as never,
   deleteReturning: async (db, table, where) => (await w(db).delete(table).where(where).returning()) as never,
 

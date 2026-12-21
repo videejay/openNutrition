@@ -3,15 +3,19 @@ import { SEARCH_SCRIPTS, scriptRegExp, scriptSqlClass } from '@/modules/foods/sc
 import { searchKey } from '@/modules/foods/text'
 
 describe('search scripts', () => {
-  // scriptRegExp is global for String.replace; make a fresh one per test so lastIndex cannot leak.
+  // scriptRegExp is non-global by default so `.test` can be reused; callers that pass 'gu' for
+  // String.replace must make a fresh instance so lastIndex cannot leak between calls.
   const dropped = (text: string, scripts: ('han' | 'kana' | 'hangul')[] = ['han']) => scriptRegExp(scripts).test(text)
 
   it('keeps Han, including the astral extensions', () => {
-    expect(dropped('鸡')).toBe(false)
-    expect(dropped('𠮷')).toBe(false)
-    expect(dropped('々')).toBe(false)
-    expect(dropped('あ')).toBe(true)
-    expect(dropped('한')).toBe(true)
+    const drop = scriptRegExp(['han'])
+    expect(drop.test('鸡')).toBe(false)
+    expect(drop.test('𠮷')).toBe(false)
+    expect(drop.test('々')).toBe(false)
+    expect(drop.test('あ')).toBe(true)
+    expect(drop.test('한')).toBe(true)
+    // non-global by default: a second call must not be affected by lastIndex
+    expect(drop.test('鸡')).toBe(false)
   })
 
   it('can enable kana and Hangul later without changing the Han class', () => {

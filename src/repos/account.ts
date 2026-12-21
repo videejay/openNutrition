@@ -1,11 +1,11 @@
 // Accounts: users, their targets, invites, the data export and deleting an account.
-import { and, asc, count, countDistinct, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, count, countDistinct, desc, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm'
 import type { MacroTargets } from '@/db/schema'
 import type { RepoCtx } from '.'
 
 type NewUser = typeof import('@/db/schema').users.$inferInsert
 
-export function accountRepo({ db, dialect, t }: RepoCtx) {
+export function accountRepo({ db, dialect, t, tx }: RepoCtx) {
   const u = t.users
   const inv = t.invites
   const nt = t.nutritionTargets
@@ -77,9 +77,14 @@ export function accountRepo({ db, dialect, t }: RepoCtx) {
     },
 
     // ----------------------------------------------------------------- targets --
-    async setTargets(userId: string, effectiveFrom: string, targets: MacroTargets) {
-      const [r] = await dialect.upsertReturning(db, nt, { userId, effectiveFrom, targets }, { target: [nt.userId, nt.effectiveFrom], set: { targets } })
-      return r
+    /** Targets from effectiveFrom on; replaceUntil drops the later changes up to that date (they would cover it otherwise). */
+    async setTargets(userId: string, effectiveFrom: string, targets: MacroTargets, replaceUntil?: string) {
+      return tx(async (s) => {
+        if (replaceUntil && replaceUntil > effectiveFrom)
+          await s.db.delete(nt).where(and(eq(nt.userId, userId), gt(nt.effectiveFrom, effectiveFrom), lte(nt.effectiveFrom, replaceUntil)))
+        const [r] = await dialect.upsertReturning(s.db, nt, { userId, effectiveFrom, targets }, { target: [nt.userId, nt.effectiveFrom], set: { targets } })
+        return r
+      })
     },
     targetHistory: (userId: string) => db.select().from(nt).where(eq(nt.userId, userId)).orderBy(nt.effectiveFrom),
     async opengymTraining(userId: string) {

@@ -2,7 +2,7 @@
 import { unitWord } from '@/components/units'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '@/components/AppProvider'
 import { SwipeRow } from '@/components/SwipeRow'
 import Icon from '@/components/Icon'
@@ -12,6 +12,7 @@ import { Empty, ErrorBox, Header, Sheet, Skeleton, Stepper, Switch, toast, error
 import { nativeRemindersAvailable, syncNativeReminders } from '@/lib/client/nativeReminders'
 import { api, ApiError, invalidate, useApi } from '@/lib/client/api'
 import { addDays, localISO } from '@/lib/client/format'
+import { repeatIntakePayload } from '@/lib/client/supplements'
 import type { Intake, StackItem, Supplement } from '@/lib/client/types'
 import type { MessageKey } from '@/i18n'
 
@@ -27,6 +28,8 @@ export default function SupplementsPage() {
   const [findMode, setFindMode] = useState<'log' | 'manage'>('manage')
   const productParam = params.get('product')
   const [picking, setPicking] = useState(params.get('log') === '1' && !productParam)
+  const repeatingRef = useRef<Set<string>>(new Set())
+  const [repeatingIds, setRepeatingIds] = useState<Set<string>>(() => new Set())
   // the iPhone app schedules dose reminders on the phone (no web push in a web view): rebuilt
   // from the stack every time it loads, so a changed schedule is what the phone has
   const remindersOn = !!user.settings.supplementReminders
@@ -87,6 +90,41 @@ export default function SupplementsPage() {
       toast(errorText(e, t), true)
     }
   }
+  async function repeatIntake(h: Intake) {
+    const payload = repeatIntakePayload(h, date, items)
+    if (!payload || repeatingRef.current.has(h.id)) return
+    repeatingRef.current.add(h.id)
+    setRepeatingIds(new Set(repeatingRef.current))
+    try {
+      const r = await api<{ intake?: Intake; queued?: boolean }>('/api/v1/intakes', {
+        body: payload,
+        hint: { name: h.snapshot.name },
+      })
+      if (r.intake) {
+        const added = r.intake
+        history.setData((prev) => ({ items: [added, ...(prev?.items.filter((x) => x.id !== added.id) ?? [])] }))
+      }
+      refresh()
+      toast(
+        r.queued ? t('sync.pending') : t('supp.taken'),
+        false,
+        r.intake?.id
+          ? {
+              label: t('common.undo'),
+              run: () =>
+                void api(`/api/v1/intakes/${r.intake!.id}`, { method: 'DELETE' })
+                  .then(refresh)
+                  .catch((e) => toast(errorText(e, t), true)),
+            }
+          : undefined,
+      )
+    } catch (e) {
+      toast((e as ApiError).code === 'already_taken' ? t('supp.alreadyTaken') : errorText(e, t), true)
+    } finally {
+      repeatingRef.current.delete(h.id)
+      setRepeatingIds(new Set(repeatingRef.current))
+    }
+  }
   const items = stack.data?.items ?? []
   const due = items.filter((i) => i.today.doses.length)
   const openItem = (i: StackItem, mode: 'log' | 'manage' = 'manage') => setOpen({ supplement: i.supplement, item: i, mode })
@@ -96,7 +134,7 @@ export default function SupplementsPage() {
       <Header
         title={t('supp.title')}
         sub={date === localISO() ? undefined : fmt.date(date)}
-        right={<button className="iconbtn !bg-acc-soft !text-acc-ink" onClick={() => { setFindMode('manage'); setFinding(true) }} aria-label={t('supp.find')}><Icon name="plus" /></button>}
+        right={<button data-tour="supp-add" className="iconbtn !bg-acc-soft !text-acc-ink" onClick={() => { setFindMode('manage'); setFinding(true) }} aria-label={t('supp.find')}><Icon name="plus" /></button>}
       />
       {stack.error && <ErrorBox error={stack.error} onRetry={stack.reload} t={t} stale={!!stack.data} />}
 
@@ -129,9 +167,9 @@ export default function SupplementsPage() {
       )}
       {items.length > 0 && <Tip id="swipe-supp" icon="pill">{t('tip.swipeSupp')}</Tip>}
       {items.length > 0 && (
-        <section className="sect-b mb-3">
-          {items.map((i) => (
-            <SwipeRow key={i.id} onCopy={() => take(i, i.today.doses.find((d) => !d.taken)?.time ?? null, i.schedule?.servings ?? 1)} copyIcon="check" copyLabel={t('supp.take')} onDelete={() => removeFromStack(i)} deleteIcon="minus" deleteLabel={t('supp.removeShort')}>
+        <section className="sect-b mb-3" data-tour="supp-stack">
+          {items.map((i, idx) => (
+            <SwipeRow key={i.id} peek={idx === 0 ? 'supp' : undefined} onCopy={() => take(i, i.today.doses.find((d) => !d.taken)?.time ?? null, i.schedule?.servings ?? 1)} copyIcon="check" copyLabel={t('supp.take')} onDelete={() => removeFromStack(i)} deleteIcon="minus" deleteLabel={t('supp.removeShort')}>
             <button className="lrow tap" onClick={() => openItem(i)}>
               <span className="lrow-i" style={{ '--tint': CAT_TINT[i.supplement.category] ?? 'var(--green)' } as React.CSSProperties}><Icon name="pill" /></span>
               <span className="lrow-m">
@@ -156,17 +194,41 @@ export default function SupplementsPage() {
       {history.data && !history.data.items.length && <p className="small muted px-1">{t('supp.noHistory')}</p>}
       {history.data && history.data.items.length > 0 && (
         <section className="sect-b mb-3">
-          {history.data.items.slice(0, 40).map((h) => (
-            <SwipeRow key={h.id} onDelete={() => removeIntake(h)} deleteLabel={t('common.delete')}>
-            <div className="lrow">
-              <span className="lrow-m">
-                <span className="lrow-t clamp2">{h.snapshot.name}</span>
-                <span className="lrow-s">{fmt.date(h.date)} {fmt.time(h.takenAt)} · {h.servings} × {h.snapshot.servingQuantity} {unitWord(h.snapshot.servingUnit, t)}{!h.countsTowardTotals ? ` · ${t('supp.notCounted')}` : ''}</span>
-              </span>
-              <button className="iconbtn" aria-label={t('common.delete')} onClick={() => removeIntake(h)}><Icon name="trash" /></button>
-            </div>
-            </SwipeRow>
-          ))}
+          {history.data.items.slice(0, 40).map((h) => {
+            const canRepeat = !!h.supplementId
+            const busy = repeatingIds.has(h.id)
+            return (
+              <SwipeRow
+                key={h.id}
+                onCopy={canRepeat ? () => void repeatIntake(h) : undefined}
+                copyIcon="repeat"
+                copyLabel={t('supp.repeatShort')}
+                onDelete={() => removeIntake(h)}
+                deleteLabel={t('common.delete')}
+              >
+                <div className="lrow">
+                  <span className="lrow-m">
+                    <span className="lrow-t clamp2">{h.snapshot.name}</span>
+                    <span className="lrow-s">{fmt.date(h.date)} {fmt.time(h.takenAt)} · {h.servings} × {h.snapshot.servingQuantity} {unitWord(h.snapshot.servingUnit, t)}{!h.countsTowardTotals ? ` · ${t('supp.notCounted')}` : ''}</span>
+                  </span>
+                  {canRepeat && (
+                    <button
+                      type="button"
+                      className="iconbtn !bg-acc-soft !text-acc-ink"
+                      aria-label={t('supp.repeat')}
+                      title={t('supp.repeat')}
+                      aria-busy={busy || undefined}
+                      disabled={busy}
+                      onClick={() => void repeatIntake(h)}
+                    >
+                      <Icon name="repeat" />
+                    </button>
+                  )}
+                  <button type="button" className="iconbtn" aria-label={t('common.delete')} onClick={() => removeIntake(h)}><Icon name="trash" /></button>
+                </div>
+              </SwipeRow>
+            )
+          })}
         </section>
       )}
 

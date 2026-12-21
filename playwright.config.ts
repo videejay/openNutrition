@@ -47,7 +47,7 @@ export default defineConfig({
         USDA_ENABLED: 'false',
         UPLOAD_DIR: 'e2e/.tmp/uploads',
         APP_URL: `http://localhost:${PORT}`,
-        REGISTER_LIMIT_PER_HOUR: '50',
+        REGISTER_LIMIT_PER_HOUR: '200',
       },
     },
   ],

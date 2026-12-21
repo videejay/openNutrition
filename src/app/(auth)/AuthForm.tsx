@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, useSyncExternalStore } from 'react'
-import { translator } from '@/i18n'
+import { useT } from '@/i18n/client'
 import { api, ApiError, useApi } from '@/lib/client/api'
 import { passkeyCancelled, passkeysSupported, signInWithPasskey, signUpWithPasskey } from '@/lib/client/passkey'
 import { Mark } from '@/components/Logo'
@@ -18,7 +18,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     browserLocale,
     () => 'en',
   )
-  const t = translator(locale)
+  const t = useT(locale)
   const router = useRouter()
   const params = useSearchParams()
   const [email, setEmail] = useState('')

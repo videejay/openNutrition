@@ -4,7 +4,8 @@ import { IS_LOCAL } from '@/lib/client/local'
 import { LocalBoot } from './LocalBoot'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { translator, type T } from '@/i18n'
+import { loadLocale, translator, type T } from '@/i18n'
+import { useLocaleReady } from '@/i18n/client'
 import { api, ApiError, invalidate } from '@/lib/client/api'
 import { onOutbox, setOutboxUser } from '@/lib/client/outbox'
 import { toast } from './ui'
@@ -22,6 +23,18 @@ interface AppCtx {
 }
 
 const Ctx = createContext<AppCtx | null>(null)
+
+// the language of the last session starts loading with the page, next to /me, so a German phone
+// does not wait for the account before it fetches German
+const LAST_LOCALE = 'on-locale'
+if (typeof window !== 'undefined') {
+  try {
+    const last = localStorage.getItem(LAST_LOCALE)
+    if (last) void loadLocale(last)
+  } catch {
+    // private mode: the language loads once the account is there
+  }
+}
 
 export function applyTheme(theme: string | undefined) {
   const el = document.documentElement
@@ -84,12 +97,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     applyTheme(user.theme)
     applyAccent(user.settings.accent)
     document.documentElement.lang = user.locale
+    try {
+      localStorage.setItem(LAST_LOCALE, user.locale)
+    } catch {}
   }, [user])
 
+  // the screens wait for the person's language (one small chunk, usually already on its way)
+  // (after a switch in Settings the old language stays on screen until the new one is there)
+  const ready = useLocaleReady(locale)
+  const [shown, setShown] = useState<string | null>(null)
+  if (ready && shown !== locale) setShown(locale)
+  const tLocale = ready ? locale : shown
   const value = useMemo(() => {
-    if (!user) return null
-    return { user, setUser, t: translator(user.locale), fmt: makeFormat({ locale: user.locale, energyUnit: user.energyUnit, unitSystem: user.unitSystem }) }
-  }, [user, setUser])
+    if (!user || !tLocale) return null
+    return { user, setUser, t: translator(tLocale), fmt: makeFormat({ locale: user.locale, energyUnit: user.energyUnit, unitSystem: user.unitSystem }) }
+  }, [user, setUser, tLocale])
 
   // the boot screen goes once there is something to show: the app, or why it could not load
   useEffect(() => {

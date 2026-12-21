@@ -7,7 +7,8 @@ import { call, freshDb, signUp } from '../helpers'
 import { GET as pairStatus, POST as pair } from '@/app/api/v1/integration/pair/route'
 import { OPTIONS as redeemPreflight, POST as redeem } from '@/app/api/v1/integration/pair/redeem/route'
 import { GET as summary, OPTIONS as summaryPreflight } from '@/app/api/v1/integration/summary/route'
-import { GET as listTokens } from '@/app/api/v1/me/tokens/route'
+import { GET as listTokens, POST as createToken } from '@/app/api/v1/me/tokens/route'
+import { GET as share } from '@/app/api/v1/share/route'
 import { DELETE as revoke } from '@/app/api/v1/me/tokens/[id]/route'
 import { POST as add } from '@/app/api/v1/diary/entries/route'
 import { POST as addWeight } from '@/app/api/v1/body-weights/route'
@@ -246,8 +247,71 @@ describe('summary.v1 extras', () => {
     expect(fastingSummary(undefined)).toBeUndefined()
   })
 
+  it('days[].fibre and targets.fibre: totals per day, the target only when one is set', async () => {
+    const D4 = '2026-10-08'
+    const c = await call(pair, 'POST', '/x', { cookie: bob.cookie })
+    const bt = (await call(redeem, 'POST', '/x', { body: redeemBody(c.json.code) })).json.token
+    const get = () => call(summary, 'GET', `/x?from=${D4}&to=${D4}`, { headers: { authorization: `Bearer ${bt}` } }).then((r) => r.json.days[0])
+    await call(add, 'POST', '/x', { cookie: bob.cookie, body: { date: D4, mealSlot: 'lunch', custom: { name: 'Oats', nutrients: { energy: 400, protein: 14, fibre: 8.5 } }, amount: 1, unit: 'serving', sourceKind: 'custom' } })
+    await call(add, 'POST', '/x', { cookie: bob.cookie, body: { date: D4, mealSlot: 'dinner', custom: { name: 'Beans', nutrients: { energy: 300, protein: 20, fibre: 12 } }, amount: 1, unit: 'serving', sourceKind: 'custom' } })
+    let d = await get()
+    expect(d.fibre).toBeCloseTo(20.5)
+    // bob's targets from the earlier test have energy and protein, no fibre
+    expect(d.targets).toEqual({ energy: 2200, protein: 120, fibre: null })
+    await call(putTargets, 'PUT', '/x', { cookie: bob.cookie, body: { effectiveFrom: '2026-09-01', targets: { energy: 2200, protein: 120, fibre: 35 } } })
+    d = await get()
+    expect(d.targets).toEqual({ energy: 2200, protein: 120, fibre: 35 })
+    // the existing fields are still there, unchanged
+    for (const k of ['date', 'energy', 'protein', 'carbohydrate', 'fat', 'complete', 'estimatedShare']) expect(d).toHaveProperty(k)
+  })
+
+  it('a day without any fibre data says null, not zero', async () => {
+    const d = (await read(D1, D1)).json.days[0]
+    expect(d.fibre).toBeNull()
+    expect(d.targets).toBeNull()
+  })
+
   it('the summary never names a food', async () => {
     const s = await read(D1, D3)
     expect(JSON.stringify(s.json)).not.toMatch(/"Meal"|Shake/)
+  })
+})
+
+describe('personal tokens: scopes picked in Settings', () => {
+  const mk = (scopes: unknown) => call(createToken, 'POST', '/x', { cookie: alice.cookie, body: { name: 'Test', scopes } })
+
+  it('summary:read, coach:read or both; each token reaches only its own scopes', async () => {
+    const s = await mk(['summary:read'])
+    expect(s.status).toBe(201)
+    expect(s.json.record.scopes).toEqual(['summary:read'])
+    const c = await mk(['coach:read'])
+    expect(c.json.record.scopes).toEqual(['coach:read'])
+    const both = await mk(['coach:read', 'summary:read', 'coach:read'])
+    expect(both.json.record.scopes).toEqual(['summary:read', 'coach:read'])
+    const as = (tok: string) => ({ headers: { authorization: `Bearer ${tok}` } })
+    expect((await call(summary, 'GET', '/x?from=2026-10-01&to=2026-10-02', as(s.json.token))).status).toBe(200)
+    expect((await call(share, 'GET', '/x?from=2026-10-01&to=2026-10-02', as(s.json.token))).status).toBe(403)
+    expect((await call(share, 'GET', '/x?from=2026-10-01&to=2026-10-02', as(c.json.token))).status).toBe(200)
+    expect((await call(summary, 'GET', '/x?from=2026-10-01&to=2026-10-02', as(c.json.token))).status).toBe(403)
+    expect((await call(share, 'GET', '/x?from=2026-10-01&to=2026-10-02', as(both.json.token))).status).toBe(200)
+    expect((await call(summary, 'GET', '/x?from=2026-10-01&to=2026-10-02', as(both.json.token))).status).toBe(200)
+    // the list shows each token's scopes
+    const l = await call(listTokens, 'GET', '/x', { cookie: alice.cookie })
+    const byId = Object.fromEntries(l.json.items.map((t: { id: string; scopes: string[] }) => [t.id, t.scopes]))
+    expect(byId[c.json.record.id]).toEqual(['coach:read'])
+    expect(byId[both.json.record.id]).toEqual(['summary:read', 'coach:read'])
+  })
+
+  it('anything outside the allow-list answers 400 and creates nothing', async () => {
+    const before = (await call(listTokens, 'GET', '/x', { cookie: alice.cookie })).json.items.length
+    for (const scopes of [[], ['device:login'], ['summary:write'], ['*'], ['summary:read', 'admin'], 'summary:read', undefined])
+      expect((await mk(scopes)).status).toBe(400)
+    expect((await call(listTokens, 'GET', '/x', { cookie: alice.cookie })).json.items.length).toBe(before)
+  })
+
+  it('a token cannot create tokens, not even with the same scope', async () => {
+    const s = await mk(['summary:read'])
+    const r = await call(createToken, 'POST', '/x', { headers: { authorization: `Bearer ${s.json.token}` }, body: { name: 'Again', scopes: ['summary:read'] } })
+    expect([401, 403]).toContain(r.status)
   })
 })
